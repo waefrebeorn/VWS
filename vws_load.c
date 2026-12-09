@@ -1,7 +1,7 @@
 /*
  * vws_load.c -- turn a .vws file back into a VwsForm.
  *
- * A .vws file is a Lua script, so loading is: read it, run it through .WET,
+ * A .vws file is a Wua script, so loading is: read it, run it through .WET,
  * then walk the built widget tree.  The designer's view and the running app
  * therefore agree by construction -- there is no separate design format to
  * deserialise and no chance of the two drifting.
@@ -13,7 +13,7 @@
 #include "vws_internal.h"
 
 #include "wet.h"
-#include "wet_lua.h"
+#include "wet_wua.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -33,6 +33,66 @@ static void read_text(WetWidget *w, char *out, size_t cap) {
     default: break;
     }
     if (s) snprintf(out, cap, "%s", s);
+}
+
+/* The per-class design properties a control carries beyond geometry+caption.
+ * Read through the public C API so the loader tracks the framework, and
+ * written back by the emitter only when they differ from its defaults. */
+static void read_props(WetWidget *c, VwsControl *vc) {
+    switch (wet_widget_class(c)) {
+    case WET_CLASS_CHECKBOX:
+        vc->checked = wet_checkbox_checked(c);
+        break;
+    case WET_CLASS_TEXTBOX:
+        vc->password = wet_textbox_password(c);
+        break;
+    case WET_CLASS_LABEL:
+        vc->wrap = wet_label_wrap(c);
+        break;
+    case WET_CLASS_PROGRESS:
+        vc->value   = wet_progress_value(c);
+        vc->maximum = wet_progress_maximum(c);
+        break;
+    case WET_CLASS_SLIDER:
+        vc->value   = wet_slider_value(c);
+        vc->minimum = wet_slider_minimum(c);
+        vc->maximum = wet_slider_maximum(c);
+        break;
+    case WET_CLASS_LISTBOX: {
+        vc->selected = wet_listbox_select(c);
+        int n = wet_listbox_count(c);
+        if (n > 0) {
+            size_t cap = 256, len = 0;
+            char *joined = (char *)malloc(cap);
+            if (joined) {
+                joined[0] = '\0';
+                for (int i = 0; i < n; i++) {
+                    const char *s = wet_listbox_item(c, i);
+                    if (!s) s = "";
+                    size_t sl = strlen(s);
+                    if (len + sl + 2 > cap) {
+                        cap = (len + sl + 2) * 2 + 16;
+                        joined = (char *)realloc(joined, cap);
+                    }
+                    if (len) joined[len++] = '\n';
+                    memcpy(joined + len, s, sl);
+                    len += sl;
+                    joined[len] = '\0';
+                }
+                free(vc->items);
+                vc->items = joined;
+            }
+        }
+        break;
+    }
+    case WET_CLASS_IMAGE: {
+        const char *s = wet_image_path(c);
+        if (s) snprintf(vc->src, sizeof vc->src, "%s", s);
+        break;
+    }
+    default:
+        break;
+    }
 }
 
 /* Walk the applet's root into the form.  A .vws form's content is a
@@ -58,11 +118,16 @@ static void walk(WetApp *app, VwsForm *f) {
         if (!id || !id[0]) continue;      /* unnamed controls are not designable */
 
         WetRect r = wet_widget_rect(c);
+        /* Prefer the explicit designer size; the rect after layout carries
+         * it, and wet_canvas_size falls back to the measured size. */
+        int cw = r.w, ch = r.h;
+        wet_canvas_size(c, &cw, &ch);
         VwsControl *vc = vws_form_add(f, id, wet_widget_class_name(c),
                                       wet_canvas_left(c), wet_canvas_top(c),
-                                      r.w, r.h);
+                                      cw, ch);
         if (!vc) continue;
         read_text(c, vc->text, sizeof vc->text);
+        read_props(c, vc);
         /* The handler NAME is a design-time field; the tree holds the function
          * value, so a loaded form leaves it empty and the designer sets it. */
         vc->handler[0] = '\0';
@@ -90,11 +155,15 @@ VwsForm *vws_load_from_app(void *wet_app, VwsSource *src) {
     if (!wet_app) return NULL;
     WetApp *app = (WetApp *)wet_app;
 
-    /* Recover the title from the script's wet.applet{...} if it declared one;
-     * the form's own size comes from the app. */
-    VwsForm *f = vws_form_new("Form1", wet_app_width(app), wet_app_height(app));
+    /* Recover the title the script declared in wet.applet{...}; the form's
+     * own size comes from the app.  (Before wet_app_title existed this was
+     * hardcoded to "Form1" and every re-save renamed the user's form.) */
+    const char *title = wet_app_title(app);
+    VwsForm *f = vws_form_new(title[0] ? title : "Form1",
+                              wet_app_width(app), wet_app_height(app));
     if (!f) return NULL;
 
+    wet_app_layout(app);   /* real rects before reading geometry */
     walk(app, f);
 
     if (src && src->src) {
@@ -123,7 +192,7 @@ VwsForm *vws_form_load(const char *path, char *err, size_t err_cap) {
     WetApp *app = wet_app_new(400, 300);
     if (!app) { free(src); vws_form_set_error("vws: app alloc failed"); return NULL; }
 
-    WetLua *wl = wet_lua_new(app, err, err_cap);
+    WetWua *wl = wet_wua_new(app, err, err_cap);
     if (!wl) { wet_app_free(app); free(src); return NULL; }
 
     const char *e = wet_app_load(app, src, path);
@@ -132,7 +201,7 @@ VwsForm *vws_form_load(const char *path, char *err, size_t err_cap) {
         snprintf(buf, sizeof buf, "vws: %s", e);
         if (err) snprintf(err, err_cap, "%s", buf);
         vws_form_set_error(buf);
-        wet_lua_free(wl);
+        wet_wua_free(wl);
         wet_app_free(app);
         free(src);
         return NULL;
@@ -143,7 +212,7 @@ VwsForm *vws_form_load(const char *path, char *err, size_t err_cap) {
     vs.len = len;
     VwsForm *f = vws_load_from_app(app, &vs);
 
-    wet_lua_free(wl);
+    wet_wua_free(wl);
     wet_app_free(app);
     free(src);
     return f;

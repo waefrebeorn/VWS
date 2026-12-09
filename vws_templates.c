@@ -6,7 +6,7 @@
  * adding rows.  The emitter's output shape mirrors vws_emit.c exactly, so a
  * template loads back through vws_form_load and re-saves unchanged.
  *
- * PURE C11 over stdlib only -- no Lua, no .WET, no VWS document model.  The IDE
+ * PURE C11 over stdlib only -- no Wua, no .WET, no VWS document model.  The IDE
  * links this file directly and emits byte-identical template text to the
  * designer; there is no second copy of a template anywhere.
  */
@@ -23,7 +23,7 @@ typedef struct {
     const char *id;
     const char *cls;
     const char *text;
-    const char *handler;     /* Lua function name, or NULL */
+    const char *handler;     /* Wua function name, or NULL */
     int         left, top, w, h;
 } TCtrl;
 
@@ -387,7 +387,7 @@ static bool putf(Buf *b, const char *fmt, ...) {
     return true;
 }
 
-/* A Lua double-quoted literal. */
+/* A Wua double-quoted literal. */
 static bool put_lit(Buf *b, const char *s) {
     static const char hex[] = "0123456789abcdef";
     if (!put(b, "\"")) return false;

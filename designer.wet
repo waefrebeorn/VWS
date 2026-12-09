@@ -1,6 +1,6 @@
 -- designer.wet -- the VWS form designer.
 --
--- This file IS the designer, written in the stack it designs for: Lua over
+-- This file IS the designer, written in the stack it designs for: Wua over
 -- .WET, driving the same VwsForm the loader and emitter use through vws.*.
 -- That is the circular framework made literal -- the tool that builds the GUI
 -- is built from the GUI framework.

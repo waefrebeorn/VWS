@@ -5,19 +5,18 @@
 
 VB's real contribution was never the language — it was the **loop**: drag a
 control onto a form, double-click it, write the handler, F5. That is what VWS
-slerms. The language is Lua (already the .WET surface); VWS adds the designer.
-
-
-> **~WuBu~ AGI** — one system, many repositories. This is the **forms designer**. The Body is [WuBuOS](https://github.com/waefrebeorn/WuBuOS), the Brain wubuwizard, the Compiler WuBuNOS.
-
+slerms. The language is **Wua** (slerm-Lua 5.4 syntax on the `wb_lv` engine —
+already the .WET surface; there is no PUC Lua anywhere in this stack); VWS
+adds the designer.
 
 > **~WuBu~ AGI** — one system, many repositories. This is the **forms designer**. The Body is [WuBuOS](https://github.com/waefrebeorn/WuBuOS), the Brain wubuwizard, the Compiler WuBuNOS.
+
 ## The file model
 
-A `.vws` file **is** a `.wet` Lua script. One representation, runnable and
+A `.vws` file **is** a `.wet` Wua script. One representation, runnable and
 editable — VB's `.frm` model.
 
-```lua
+```wua
 function Button1_Click(self)
   wet.messagebox('hi', 'Form1')
 end
@@ -33,9 +32,9 @@ wet.applet {
 }
 ```
 
-Because the file is Lua, **the designer's view and the running app cannot
+Because the file is Wua, **the designer's view and the running app cannot
 drift**: loading runs the file through .WET and walks the built widget tree;
-saving emits Lua. There is no separate `.vrx` to deserialise.
+saving emits Wua. There is no separate `.vrx` to deserialise.
 
 Handler bodies are recovered from the source and re-emitted **verbatim**, so
 saving from the designer never clobbers user code. That is the `.frm` guarantee
@@ -51,27 +50,40 @@ group; individual controls stay where the designer put them.
 
 | File | Owns |
 |---|---|
-| `vws_form.c` | the document model and the designer edits (add, move, resize, remove, z-order, hit-test, palette) |
-| `vws_emit.c` | turning a document into Lua |
-| `vws_load.c` | running a file through .WET and walking the tree back into a document |
-| `vws_selftest.c` | the round trip and the designer edits |
+| `vws_form.c` | the document model and the designer edits (add, move, resize, remove, z-order, hit-test, palette, per-class fields, event wiring) |
+| `vws_emit.c` | turning a document into a Wua script (title, geometry, per-class properties, events; handler bodies verbatim) |
+| `vws_load.c` | running a file through .WET and walking the tree back into a document (title, per-class properties) |
+| `vws_wua.c` | the Wua face of the document (`vws.*`) the designer script drives; `vws_lua.*` is a compat shim |
+| `vws_templates.c` | the template library (pure C11, no Wua/.WET) behind the CLI |
+| `designer.wet` | the designer applet itself, written in Wua over .WET |
+| `vws_selftest.c` | the round trip (incl. per-class properties) and the designer edits |
+| `vws_designer_test.c` | the designer applet built for real over the document model |
+| `vws_templates_test.c` | every template emits and loads back through the real loader |
 
 ## Building
 
+Inside WuBuOS this repo is a submodule (`src/gui/vws`) beside WET
+(`src/gui/wet`), and `make test` there is the workflow gate. Standalone:
+
 ```bash
-git submodule update --init --recursive   # fetches WET, which fetches Wua
-make test
+git clone https://github.com/waefrebeorn/WET ../WET   # sibling; vendors Wua
+git -C ../WET submodule update --init --recursive
+make test                               # or: make WET=/path/to/WET test
 ```
 
-54 checks: the document model, hit-testing and z-order, the palette, the
-emitter (including Lua string escaping), the **round trip**, handler-body
-preservation, and the failure paths.
+72 checks (document model, hit-testing and z-order, the palette, the emitter
+including Wua string escaping, the **round trip** including per-class
+properties and the form title, handler-body preservation, failure paths),
+20 designer-applet checks, and 10 template checks.
 
 ## Status
 
-This is the document model, the emitter and the loader — the round trip is
-proven. The interactive designer surface (drag/drop, the properties grid, the
-event picker) is the next slice; it consumes exactly this API.
+The document model, emitter, loader and the designer applet (`designer.wet`,
+hosted in WuBuOS as `src/apps/vws_designer.c`) are proven end to end: the
+designer builds its own chrome from the framework it designs, edits the same
+C document the loader/emitter use, and every per-class design property
+(checked, password, wrap, value/minimum/maximum, selected, items, src) plus
+the form title round-trips through a real .WET load.
 
 ## Standard
 
@@ -87,13 +99,15 @@ checklist and why each item exists.
 
 ## Dependency: the .WET toolkit (one copy, never a vendored second)
 
-This repo builds against the `wet` toolkit that WuBuOS links, at `../wet`. It used to
-vendor its own copy under `externals/wet`; that copy fell one commit behind, so a fix made
-in `wet` was invisible here and a `wua` API (`wb_lv_call_multi`) was missing entirely.
-The vendored copy has been removed.
+Zero dependencies outside the WuBu tree: no PUC Lua, no third-party code.
+This repo builds against the WET toolkit WuBuOS links — a sibling clone
+standalone, or the `src/gui/wet` submodule inside WuBuOS — which vendors Wua
+under `externals/wua`. One condition drives this: an earlier vendored copy of
+WET+wua inside this repo fell one commit behind, so a fix made upstream was
+invisible here and a Wua API was missing entirely. Never vendor a second copy.
 
-    git clone https://github.com/waefrebeorn/wet ../wet     # beside this repo, or
-    make WET=/path/to/wet test
+    git clone https://github.com/waefrebeorn/WET ../WET     # beside this repo, or
+    make WET=/path/to/WET test
 
 If the toolkit is missing, `make` stops with the path it looked for, by name -- it does not
 quietly build an older copy.

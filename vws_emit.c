@@ -1,5 +1,5 @@
 /*
- * vws_emit.c -- turn a VwsForm into a runnable .wet Lua script.
+ * vws_emit.c -- turn a VwsForm into a runnable .wet Wua script.
  *
  * The output is a plain .WET applet, so the designer's save is also the
  * runnable file.  Handler bodies are emitted verbatim from what the loader
@@ -14,7 +14,7 @@
 
 /* ----------------------------------------------------------- string escape */
 
-/* Emit a Lua double-quoted literal. */
+/* Emit a Wua double-quoted literal. */
 static void emit_lua_string(char **out, size_t *cap, size_t *len, const char *s) {
     static const char hex[] = "0123456789abcdef";
     #define PUSH(ch) do { \
@@ -102,7 +102,46 @@ void vws_emit_applet(const VwsForm *f, VwsSource *handlers, char **out) {
                 emit_line(&buf, &cap, &len, ", text=");
                 emit_lua_string(&buf, &cap, &len, c->text);
             }
-            if (c->handler[0]) {
+            /* Per-class state, written only when it differs from the .WET
+             * constructor default (checked=false, value/minimum=0,
+             * maximum=100, selected=-1, password=false). */
+            if (c->checked)  emit_line(&buf, &cap, &len, ", checked=true");
+            if (c->password) emit_line(&buf, &cap, &len, ", password=true");
+            if (c->wrap)     emit_line(&buf, &cap, &len, ", wrap=true");
+            if (c->value)    emit_line(&buf, &cap, &len, ", value=%d", c->value);
+            if (c->minimum)  emit_line(&buf, &cap, &len, ", minimum=%d", c->minimum);
+            if (c->maximum != 100)
+                emit_line(&buf, &cap, &len, ", maximum=%d", c->maximum);
+            if (c->selected >= 0)
+                emit_line(&buf, &cap, &len, ", selected=%d", c->selected);
+            if (c->src[0]) {
+                emit_line(&buf, &cap, &len, ", src=");
+                emit_lua_string(&buf, &cap, &len, c->src);
+            }
+            if (c->items && c->items[0]) {
+                emit_line(&buf, &cap, &len, ", items={");
+                const char *p = c->items;
+                bool first = true;
+                while (*p) {
+                    const char *e = strchr(p, '\n');
+                    size_t n = e ? (size_t)(e - p) : strlen(p);
+                    char item[512];
+                    if (n >= sizeof item) n = sizeof item - 1;
+                    memcpy(item, p, n); item[n] = '\0';
+                    if (!first) emit_line(&buf, &cap, &len, ", ");
+                    first = false;
+                    emit_lua_string(&buf, &cap, &len, item);
+                    if (!e) break;
+                    p = e + 1;
+                }
+                emit_line(&buf, &cap, &len, "}");
+            }
+            /* Every wired event, not just onclick. */
+            if (c->nevents > 0) {
+                for (int i = 0; i < c->nevents; i++)
+                    emit_line(&buf, &cap, &len, ", %s=%s",
+                              c->events[i].event, c->events[i].fn);
+            } else if (c->handler[0]) {
                 emit_line(&buf, &cap, &len, ", onclick=%s", c->handler);
             }
             emit_line(&buf, &cap, &len, " },\n");

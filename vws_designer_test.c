@@ -7,10 +7,10 @@
  * cannot be built from the framework it designs, the stack is not circular.
  */
 #include "vws_internal.h"
-#include "vws_lua.h"
+#include "vws_wua.h"
 
 #include "wet.h"
-#include "wet_lua.h"
+#include "wet_wua.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -45,20 +45,20 @@ int main(void) {
     CHECK(app != NULL, "app created");
     if (!app) return 1;
 
-    WetLua *wl = wet_lua_new(app, NULL, 0);
-    CHECK(wl != NULL, "wet lua created");
+    WetWua *wl = wet_wua_new(app, NULL, 0);
+    CHECK(wl != NULL, "wet wua created");
     if (!wl) { wet_app_free(app); return 1; }
 
     /* The designer shares the app's interpreter. */
     char err[256] = {0};
-    VwsLua *vl = vws_lua_open(wet_lua_state(wl), "Form1", 400, 300, err, sizeof err);
+    VwsWua *vl = vws_wua_open(wet_wua_state(wl), "Form1", 400, 300, err, sizeof err);
     CHECK(vl != NULL, err[0] ? err : "vws document opened");
 
     const char *src = read_file(DESIGNER);
     CHECK(src != NULL, "designer.wet readable");
-    if (!src) { vws_lua_free(vl); wet_lua_free(wl); wet_app_free(app); return 1; }
+    if (!src) { vws_wua_free(vl); wet_wua_free(wl); wet_app_free(app); return 1; }
 
-    const char *e = wet_lua_run(wl, src, DESIGNER);
+    const char *e = wet_wua_run(wl, src, DESIGNER);
     CHECK(e == NULL, e ? e : "designer script ran");
 
     /* The designer's chrome must exist -- it built its own tree. */
@@ -74,9 +74,9 @@ int main(void) {
 
     /* Add a control through the document API and confirm it lands on the
      * surface as a real .WET widget -- the designer previews what will run. */
-    CHECK(vws_lua_form(vl) != NULL, "document reachable");
-    if (vl && vws_lua_form(vl)) {
-        CHECK(vws_form_add(vws_lua_form(vl), "Button1", "button", 24, 40, 100, 28),
+    CHECK(vws_wua_form(vl) != NULL, "document reachable");
+    if (vl && vws_wua_form(vl)) {
+        CHECK(vws_form_add(vws_wua_form(vl), "Button1", "button", 24, 40, 100, 28),
               "control added to the document");
 
         /* Mirror what the designer's rebuild does: create the widget and put
@@ -105,8 +105,8 @@ int main(void) {
           "status reports ready");
 
     free((void *)src);
-    vws_lua_free(vl);
-    wet_lua_free(wl);
+    vws_wua_free(vl);
+    wet_wua_free(wl);
     wet_app_free(app);
     printf("=== vws_designer: %d checks, %d failed ===\n", g_checks, g_fails);
     return g_fails ? 1 : 0;

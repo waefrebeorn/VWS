@@ -2,7 +2,7 @@
  * vws_selftest.c -- behaviour gates for Visual WuBu System.
  *
  * The contract under test is the round trip: a designer document, emitted to
- * Lua, runs through .WET, and loads back into the same document.  If that
+ * Wua, runs through .WET, and loads back into the same document.  If that
  * round trip holds, the designer's view and the running applet cannot drift.
  */
 #include "vws_internal.h"
@@ -105,10 +105,10 @@ static void test_emit(void) {
     CHECK(strstr(src, "w=100, h=28") != NULL, "emitted the size");
     CHECK(strstr(src, "title = ") != NULL, "emitted the title");
 
-    /* Escaping: a caption with a quote must not break the Lua string. */
+    /* Escaping: a caption with a quote must not break the Wua string. */
     vws_form_set_text(f, "Button1", "It's \"OK\"");
     char *src2 = vws_form_emit(f);
-    /* the emitter uses double-quoted Lua strings, so " must be escaped */
+    /* the emitter uses double-quoted Wua strings, so " must be escaped */
     CHECK(src2 && strstr(src2, "\\\"OK\\\"") != NULL,
           "embedded quote escaped in the caption");
 
@@ -196,12 +196,12 @@ static void test_load_bad_path(void) {
     CHECK(vws_form_error() != NULL, "error is readable");
 }
 
-static void test_load_bad_lua(void) {
-    write_tmp("this is not lua at all ((( \n");
+static void test_load_bad_wua(void) {
+    write_tmp("this is not wua at all ((( \n");
     char err[256] = {0};
     VwsForm *f = vws_form_load(TMP, err, sizeof err);
-    CHECK(f == NULL, "bad lua returns NULL");
-    CHECK(err[0] != '\0', "bad lua reports an error");
+    CHECK(f == NULL, "bad wua returns NULL");
+    CHECK(err[0] != '\0', "bad wua reports an error");
 }
 
 static void test_load_no_applet(void) {
@@ -215,14 +215,86 @@ static void test_load_no_applet(void) {
     }
 }
 
+/* Per-class design properties and the form title must survive the round
+ * trip: emit -> run through .WET -> load.  The loader used to drop all of
+ * these (and hardcode the title to "Form1"), so a re-save silently lost
+ * checked states, ranges, list contents and the user's form name. */
+static void test_perclass_round_trip(void) {
+    VwsForm *f = vws_form_new("MyForm", 480, 320);
+    CHECK(f != NULL, "perclass form created");
+    if (!f) return;
+
+    VwsControl *cb = vws_form_add(f, "Check1", "checkbox", 10, 10, 160, 24);
+    if (cb) { cb->checked = true; snprintf(cb->text, sizeof cb->text, "Agree"); }
+    VwsControl *tb = vws_form_add(f, "Secret", "textbox", 10, 40, 180, 24);
+    if (tb) { tb->password = true; snprintf(tb->text, sizeof tb->text, "pw"); }
+    VwsControl *lab = vws_form_add(f, "Note", "label", 10, 70, 200, 40);
+    if (lab) { lab->wrap = true; snprintf(lab->text, sizeof lab->text, "long note"); }
+    VwsControl *sl = vws_form_add(f, "Vol", "slider", 10, 120, 160, 24);
+    if (sl) { sl->value = 30; sl->minimum = 10; sl->maximum = 90; }
+    VwsControl *lb = vws_form_add(f, "List1", "listbox", 10, 150, 180, 90);
+    if (lb) { lb->items = strdup("alpha\nbeta\ngamma"); lb->selected = 1; }
+    VwsControl *im = vws_form_add(f, "Pic", "image", 220, 40, 120, 90);
+    if (im) { snprintf(im->src, sizeof im->src, "pic.bmp"); }
+    VwsControl *pr = vws_form_add(f, "Bar", "progress", 220, 140, 160, 20);
+    if (pr) { pr->value = 42; pr->maximum = 200; }
+
+    char *src = vws_form_emit(f);
+    CHECK(src != NULL, "perclass emit produced source");
+    if (!src) { vws_form_free(f); return; }
+    write_tmp(src);
+    free(src);
+
+    char err[256] = {0};
+    VwsForm *back = vws_form_load(TMP, err, sizeof err);
+    CHECK(back != NULL, err[0] ? err : "perclass loaded back");
+    if (!back) { vws_form_free(f); return; }
+
+    CHECK(strcmp(back->title, "MyForm") == 0, "form title survived (not hardcoded)");
+    VwsControl *c;
+    c = vws_form_find(back, "Check1");
+    CHECK(c && c->checked && strcmp(c->text, "Agree") == 0, "checkbox checked+text survived");
+    c = vws_form_find(back, "Secret");
+    CHECK(c && c->password, "textbox password survived");
+    c = vws_form_find(back, "Note");
+    CHECK(c && c->wrap, "label wrap survived");
+    c = vws_form_find(back, "Vol");
+    CHECK(c && c->value == 30 && c->minimum == 10 && c->maximum == 90,
+          "slider value/minimum/maximum survived");
+    c = vws_form_find(back, "List1");
+    CHECK(c && c->selected == 1 && c->items &&
+          strcmp(c->items, "alpha\nbeta\ngamma") == 0, "listbox items+selected survived");
+    c = vws_form_find(back, "Pic");
+    CHECK(c && strcmp(c->src, "pic.bmp") == 0, "image src survived");
+    c = vws_form_find(back, "Bar");
+    CHECK(c && c->value == 42 && c->maximum == 200, "progress value/maximum survived");
+
+    /* And once more around: the re-emit still carries the state. */
+    char *again = vws_form_emit(back);
+    CHECK(again != NULL, "perclass re-emit produced source");
+    if (again) {
+        CHECK(strstr(again, "checked=true") != NULL, "re-emit kept checked");
+        CHECK(strstr(again, "password=true") != NULL, "re-emit kept password");
+        CHECK(strstr(again, "wrap=true") != NULL, "re-emit kept wrap");
+        CHECK(strstr(again, "maximum=90") != NULL, "re-emit kept slider maximum");
+        CHECK(strstr(again, "\"gamma\"") != NULL, "re-emit kept list items");
+        CHECK(strstr(again, "pic.bmp") != NULL, "re-emit kept image src");
+        free(again);
+    }
+
+    vws_form_free(back);
+    vws_form_free(f);
+}
+
 int main(void) {
     printf("=== vws: visual wubu system ===\n");
     test_document();
     test_palette();
     test_emit();
     test_round_trip();
+    test_perclass_round_trip();
     test_load_bad_path();
-    test_load_bad_lua();
+    test_load_bad_wua();
     test_load_no_applet();
     printf("=== vws: %d checks, %d failed ===\n", g_checks, g_fails);
     return g_fails ? 1 : 0;

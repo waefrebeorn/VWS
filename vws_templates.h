@@ -2,17 +2,17 @@
  * vws_templates.h -- the VWS template library.
  *
  * Every program in WuBuOS is created from a template.  A template is a named,
- * complete, runnable .wet Lua script -- not a skeleton the user has to finish.
+ * complete, runnable .wet Wua script -- not a skeleton the user has to finish.
  * Loading one into the designer yields a real form with real controls and
  * handler stubs that already do something visible, so "New from template" is
  * also "Run" the moment it is created.
  *
  * This file is deliberately PURE C11 over stdlib only: it knows nothing about
- * Lua, .WET or the VWS document model.  That is what lets the IDE link it
+ * Wua, .WET or the VWS document model.  That is what lets the IDE link it
  * directly and get byte-identical output to the designer -- one owner for the
  * template text, never a second copy in the editor.
  *
- * A .vws file IS a .wet Lua script, so a template's output loads back through
+ * A .vws file IS a .wet Wua script, so a template's output loads back through
  * vws_form_load unchanged.  The emit shape here mirrors vws_emit.c exactly.
  */
 #ifndef VWS_TEMPLATES_H
@@ -38,7 +38,7 @@ int                vws_template_count(void);
 const VwsTemplate *vws_template_at(int i);
 const VwsTemplate *vws_template_find(const char *name);
 
-/* Emit a template as a complete runnable .wet Lua script.
+/* Emit a template as a complete runnable .wet Wua script.
  * Returns a malloc'd NUL-terminated string (caller frees), or NULL when the
  * name is unknown or the allocation fails. */
 char *vws_template_emit(const char *name);

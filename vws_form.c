@@ -1,6 +1,6 @@
 /*
  * vws_form.c -- the designer's document: the form, its controls, and the
- * edits a designer surface makes.  Nothing here knows about Lua or .WET; the
+ * edits a designer surface makes.  Nothing here knows about Wua or .WET; the
  * emitter and the loader are separate concerns.
  */
 #include "vws_internal.h"
@@ -54,7 +54,7 @@ static void free_handlers(VwsForm *f) {
 void vws_form_free(VwsForm *f) {
     if (!f) return;
     VwsControl *c = f->controls;
-    while (c) { VwsControl *n = c->next; free(c); c = n; }
+    while (c) { VwsControl *n = c->next; free(c->items); free(c); c = n; }
     free_handlers(f);
     free(f);
 }
@@ -74,6 +74,10 @@ VwsControl *vws_form_add(VwsForm *f, const char *id, const char *cls,
     c->left = left; c->top = top;
     c->w = w > 0 ? w : 80;
     c->h = h > 0 ? h : 24;
+    /* .WET constructor defaults, so "differs from default" emit rules in
+     * vws_emit.c and the loader agree on what must be written. */
+    c->maximum = 100;
+    c->selected = -1;
 
     /* Append: the last control is the topmost, which is how a designer paints. */
     if (!f->controls) {
@@ -128,11 +132,42 @@ bool vws_form_set_text(VwsForm *f, const char *id, const char *text) {
     return true;
 }
 
-bool vws_form_set_handler(VwsForm *f, const char *id, const char *fn) {
+bool vws_form_set_event(VwsForm *f, const char *id, const char *event, const char *fn) {
     VwsControl *c = vws_form_find(f, id);
-    if (!c) return false;
-    snprintf(c->handler, sizeof c->handler, "%s", fn ? fn : "");
+    if (!c || !event || !event[0]) return false;
+    if (!fn) fn = "";
+    int slot = -1;
+    for (int i = 0; i < c->nevents; i++) {
+        if (strcmp(c->events[i].event, event) == 0) { slot = i; break; }
+    }
+    if (fn[0] == '\0') {
+        if (slot < 0) return true;             /* already unwired */
+        for (int i = slot + 1; i < c->nevents; i++) c->events[i - 1] = c->events[i];
+        c->nevents--;
+    } else if (slot >= 0) {
+        snprintf(c->events[slot].fn, sizeof c->events[slot].fn, "%s", fn);
+    } else {
+        if (c->nevents >= VWS_MAX_EVENTS) return false;
+        snprintf(c->events[c->nevents].event, sizeof c->events[c->nevents].event, "%s", event);
+        snprintf(c->events[c->nevents].fn, sizeof c->events[c->nevents].fn, "%s", fn);
+        c->nevents++;
+    }
+    /* The legacy handler field mirrors the onclick slot. */
+    if (strcmp(event, "onclick") == 0)
+        snprintf(c->handler, sizeof c->handler, "%s", fn);
     return true;
+}
+
+const char *vws_form_event(const VwsForm *f, const char *id, const char *event) {
+    VwsControl *c = vws_form_find(f, id);
+    if (!c || !event) return NULL;
+    for (int i = 0; i < c->nevents; i++)
+        if (strcmp(c->events[i].event, event) == 0) return c->events[i].fn;
+    return NULL;
+}
+
+bool vws_form_set_handler(VwsForm *f, const char *id, const char *fn) {
+    return vws_form_set_event(f, id, "onclick", fn);
 }
 
 bool vws_form_remove(VwsForm *f, const char *id) {
@@ -142,6 +177,7 @@ bool vws_form_remove(VwsForm *f, const char *id) {
         if (strcmp((*pp)->id, id) == 0) {
             VwsControl *dead = *pp;
             *pp = dead->next;
+            free(dead->items);
             free(dead);
             f->count--;
             return true;
@@ -184,6 +220,45 @@ const VwsPaletteItem *vws_palette(int *count) {
     return pal;
 }
 
+/* ------------------------------------------------------ fields and events */
+
+const char *const *vws_fields_for_class(const char *cls, int *count) {
+    static const char *geom[]      = { "left", "top", "w", "h" };
+    static const char *with_text[] = { "left", "top", "w", "h", "text" };
+    static const char *label[]     = { "left", "top", "w", "h", "text", "wrap" };
+    static const char *textbox[]   = { "left", "top", "w", "h", "text", "password" };
+    static const char *checkbox[]  = { "left", "top", "w", "h", "text", "checked" };
+    static const char *listbox[]   = { "left", "top", "w", "h", "items", "selected" };
+    static const char *progress[]  = { "left", "top", "w", "h", "value", "maximum" };
+    static const char *slider[]    = { "left", "top", "w", "h", "value", "minimum", "maximum" };
+    static const char *image[]     = { "left", "top", "w", "h", "src" };
+    const char *const *tab = with_text;
+    int n = (int)(sizeof with_text / sizeof with_text[0]);
+    if (cls) {
+        if (strcmp(cls, "label") == 0)        { tab = label;     n = (int)(sizeof label / sizeof label[0]); }
+        else if (strcmp(cls, "separator") == 0)      { tab = geom;      n = (int)(sizeof geom / sizeof geom[0]); }
+        else if (strcmp(cls, "textbox") == 0)   { tab = textbox;   n = (int)(sizeof textbox / sizeof textbox[0]); }
+        else if (strcmp(cls, "checkbox") == 0)  { tab = checkbox;  n = (int)(sizeof checkbox / sizeof checkbox[0]); }
+        else if (strcmp(cls, "listbox") == 0)   { tab = listbox;   n = (int)(sizeof listbox / sizeof listbox[0]); }
+        else if (strcmp(cls, "progress") == 0)  { tab = progress;  n = (int)(sizeof progress / sizeof progress[0]); }
+        else if (strcmp(cls, "slider") == 0)    { tab = slider;    n = (int)(sizeof slider / sizeof slider[0]); }
+        else if (strcmp(cls, "image") == 0)     { tab = image;     n = (int)(sizeof image / sizeof image[0]); }
+    }
+    if (count) *count = n;
+    return tab;
+}
+
+const char *const *vws_event_names(int *count) {
+    /* The .WET event keys, in wet_wua.c's kind order. */
+    static const char *ev[] = {
+        "onclick", "ondblclick", "onchange", "ontextchanged", "onselect",
+        "onfocus", "onblur", "onkeydown", "onkeyup",
+        "onmousedown", "onmouseup", "onmousemove", "onpaint"
+    };
+    if (count) *count = (int)(sizeof ev / sizeof ev[0]);
+    return ev;
+}
+
 /* ------------------------------------------------------------ error sink */
 
 static char g_err[256];
@@ -198,7 +273,7 @@ void vws_form_set_error(const char *msg) {
 /* ------------------------------------------------------- handler scanning */
 /*
  * Find every top-level `function NAME(` in the source and capture its body up
- * to the matching `end`.  This is deliberately not a Lua parser: it counts
+ * to the matching `end`.  This is deliberately not a Wua parser: it counts
  * block openers (`function`, `if`, `for`, `while`, `do`) against `end`, which
  * is enough to find the extent of a handler without misreading strings.
  *

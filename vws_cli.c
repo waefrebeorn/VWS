@@ -29,7 +29,7 @@ static int usage(void) {
         "  vws --new <name> <out.vws>   write the template to a file\n"
         "  vws --help\n"
         "\n"
-        "A .vws file is a .wet Lua script: what the CLI prints is exactly what\n"
+        "A .vws file is a .wet Wua script: what the CLI prints is exactly what\n"
         "the designer saves, and it runs as-is.\n");
     return 1;
 }
