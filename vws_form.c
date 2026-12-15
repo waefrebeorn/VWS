@@ -337,37 +337,42 @@ int vws_scan_handlers(VwsSource *src, VwsForm *f) {
         name[nlen] = '\0';
 
         /* Find the extent of the body. */
-        long depth = 0;
+        /* The body ends at the first line that is just `end` at column 0 --
+         * the function's own closing keyword; nested blocks are indented.
+         * Counting blocks instead broke twice: a counter starting at 0 ended
+         * the scan at the first single-line `if ... end`, and one starting at 1
+         * ran to EOF because `elseif` was counted as an `if`. The line itself
+         * is the boundary here and needs no counting. */
         long k = j;
         bool terminated = false;
-        for (; k < len; k++) {
-            if (s[k] == '"' || s[k] == '\'') { k = skip_string(s, len, k) - 1; continue; }
-            if (s[k] == '-' && k + 1 < len && s[k+1] == '-') {
-                while (k < len && s[k] != '\n') k++;
-                continue;
+        while (k < len) {
+            long e = k;
+            while (e < len && s[e] != '\n') e++;
+            /* Column 0 only: an indented `end` closes a nested block and must
+             * not end the function. */
+            if (k + 2 < e && s[k] == 'e' && s[k+1] == 'n' && s[k+2] == 'd') {
+                long r = k + 3;
+                if (r >= e || s[r] == '\r' || s[r] == '\n' || s[r] == ' ' || s[r] == '\t' ||
+                    (r + 1 < e && s[r] == '-' && s[r+1] == '-')) {
+                    /* k stays on the `end` line: the body stops BEFORE the
+             * closing keyword, and the emitter writes it. */
+                    terminated = true;
+                    break;
+                }
             }
-            if (matches_word(s, len, k, "function") ||
-                matches_word(s, len, k, "if")      ||
-                matches_word(s, len, k, "for")     ||
-                matches_word(s, len, k, "while")) {
-                depth++;
-                k += 2;
-                continue;
-            }
-            /* `do` only opens a block after while/for/repeat, but a bare `do`
-             * block also opens one -- counting every `do` is safe here because
-             * the matching `end` exists either way. */
-            if (matches_word(s, len, k, "do")) { depth++; k += 1; continue; }
-            if (matches_word(s, len, k, "end")) {
-                depth--;
-                if (depth <= 0) { terminated = true; k += 3; break; }
-                k += 2;
-                continue;
-            }
+            if (e >= len) break;
+            k = e + 1;
         }
         if (!terminated) return -1;
 
         /* Store the body (without the `function NAME(` line). */
+        /* The emitter writes one newline before the closing keyword, so the
+         * body must not carry its own final newline: drop exactly one. */
+        if (k > j && s[k-1] == '\n') {
+            k--;
+            if (k > j && s[k-1] == '\r') k--;
+        }
+
         long body_start = j;
         /* Skip to the end of the parameter list / line. */
         while (body_start < len && s[body_start] != '\n') body_start++;

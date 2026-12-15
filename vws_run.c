@@ -73,9 +73,12 @@ static int build_file(const char *path, const char *outdir) {
 
     char base[256];
     snprintf(base, sizeof base, "%s", path);
-    char *slash = strrchr(base, '/');
-    if (!slash) slash = strrchr(base, '\\');
-    const char *name = slash ? slash + 1 : base;
+    /* Take the basename across BOTH separators: the IDE hands this tool Windows
+     * paths, and a path that uses '\\' must not fall back to the whole string
+     * as a name (it wrote <out>/tmp/p2.vws before). */
+    const char *name = base;
+    for (const char *q = base; *q; q++)
+        if (*q == '/' || *q == '\\') name = q + 1;
     char *dot = strrchr(name, '.');
     if (dot) *dot = '\0';
 
