@@ -51,7 +51,7 @@ VWS_TEMPLATE_SRCS := vws_templates.c
 VWS_WUA_SRCS := vws_form.c vws_emit.c vws_load.c vws_templates.c vws_wua.c
 
 .PHONY: all test clean
-all: build/test_vws build/test_vws_designer build/test_vws_templates build/vws
+all: build/test_vws build/test_vws_designer build/test_vws_templates build/vws build/vws_run
 
 build:
 	mkdir -p build
@@ -76,7 +76,14 @@ build/test_vws_templates: vws_templates_test.c $(VWS_SRCS) $(WET_SRCS) \
 build/vws: vws_cli.c $(VWS_TEMPLATE_SRCS) | build
 	$(CC) $(CFLAGS) -I. $^ $(LDLIBS) -o $@
 
-test: build/test_vws build/test_vws_designer build/test_vws_templates build/vws
+
+# The run/build half: links the toolkit and Wua, because running a project
+# means executing its script and reading the document back.  build/vws stays
+# thin (template library only) so the IDE can shell out to it cheaply.
+build/vws_run: vws_run.c $(VWS_WUA_SRCS) $(WET_SRCS)                $(WUA_SRCS) $(WET)/hosted/vbe_shim.c | build
+	$(CC) $(CFLAGS) -I. -I$(WET) -I$(WUA) $^ $(LDLIBS) -o $@
+
+test: build/test_vws build/test_vws_designer build/test_vws_templates build/vws build/vws_run
 	./build/test_vws
 	./build/test_vws_designer
 	./build/test_vws_templates
