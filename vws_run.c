@@ -27,21 +27,6 @@
 #define VWS_MKDIR(p) mkdir(p, 0755)
 #endif
 
-static char *read_all(const char *path, long *len) {
-    FILE *fp = fopen(path, "rb");
-    if (!fp) return NULL;
-    fseek(fp, 0, SEEK_END);
-    long n = ftell(fp);
-    fseek(fp, 0, SEEK_SET);
-    char *buf = (char *)malloc((size_t)n + 1);
-    if (!buf) { fclose(fp); return NULL; }
-    size_t got = fread(buf, 1, (size_t)n, fp);
-    fclose(fp);
-    buf[got] = '\0';
-    if (len) *len = (long)got;
-    return buf;
-}
-
 static int usage(void) {
     fprintf(stderr,
         "usage: vws_run --run  <file.vws>\n"
@@ -74,25 +59,14 @@ static int build_file(const char *path, const char *outdir) {
         return 1;
     }
 
-    long len = 0;
-    char *text = read_all(path, &len);
-    if (!text) {
-        fprintf(stderr, "vws_run: cannot reread '%s'\n", path);
-        vws_form_free(f);
-        return 3;
-    }
-
-    VwsSource src;
-    src.src = text;
-    src.len = len;
-    vws_scan_handlers(&src, f);
-
+    /* The loader has already scanned every top-level function into
+     * f->handlers, and vws_emit_applet emits exactly those -- it ignores the
+     * VwsSource argument.  Scanning again here emitted every handler twice,
+     * the first copy with an empty body.  Emit from the form, pass NULL. */
     char *out = NULL;
-    vws_emit_applet(f, &src, &out);
+    vws_emit_applet(f, NULL, &out);
     if (!out) {
         fprintf(stderr, "vws_run: emit failed\n");
-        vws_source_free(&src);
-        free(text);
         vws_form_free(f);
         return 3;
     }
@@ -109,8 +83,6 @@ static int build_file(const char *path, const char *outdir) {
      * it is not there.  An existing directory is not an error. */
     if (VWS_MKDIR(outdir) != 0 && errno != EEXIST) {
         fprintf(stderr, "vws_run: cannot create '%s'\n", outdir);
-        vws_source_free(&src);
-        free(text);
         free(out);
         vws_form_free(f);
         return 3;
@@ -121,8 +93,6 @@ static int build_file(const char *path, const char *outdir) {
     FILE *fp = fopen(outpath, "wb");
     if (!fp) {
         fprintf(stderr, "vws_run: cannot write '%s'\n", outpath);
-        vws_source_free(&src);
-        free(text);
         free(out);
         vws_form_free(f);
         return 3;
@@ -134,8 +104,6 @@ static int build_file(const char *path, const char *outdir) {
     printf("vws_run: built %s from %s -- %d control(s), %d handler(s), %zu bytes\n",
            outpath, path, f->count, f->nhandlers, wrote);
 
-    vws_source_free(&src);
-    free(text);
     free(out);
     vws_form_free(f);
     return 0;
