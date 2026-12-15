@@ -8,6 +8,7 @@
  */
 #include "vws.h"
 #include "vws_templates.h"
+#include "vws_internal.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -99,6 +100,19 @@ int main(void) {
                         if (strcmp(a[k], b[k]) != 0) same = false;
                     CHECK(same, "same control ids in the same order");
                     vws_form_free(g);
+                }
+                /* 3b. Handler bodies survive a re-emit verbatim -- the .frm
+                 * guarantee.  A scanner that stopped early truncates the body
+                 * here, which is what this catches. */
+                for (int h = 0; h < f->nhandlers; h++) {
+                    char *out = NULL;
+                    vws_emit_applet(f, NULL, &out);
+                    CHECK(out != NULL, "re-emit for handler check");
+                    if (out) {
+                        CHECK(strstr(out, f->handlers[h].body) != NULL,
+                              "handler body survives re-emit verbatim");
+                        free(out);
+                    }
                 }
                 vws_form_free(f);
             }
