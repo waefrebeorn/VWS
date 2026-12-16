@@ -58,6 +58,17 @@ typedef void (*VwsTemplateCtrlFn)(void *ud, const char *id, const char *cls,
                                   const char *tabs, int active);
 void vws_template_foreach_ctrl(const char *name, VwsTemplateCtrlFn fn, void *ud);
 
+/* Same walk, but pre-order with the parent id and depth, so a builder can
+ * attach nested controls (tabcontrol pages).  Use this for templates that
+ * contain children; foreach_ctrl stays top-level-only. */
+typedef void (*VwsTemplateCtrlPNFn)(void *ud, const char *id, const char *cls,
+                                   const char *text, const char *handler,
+                                   int left, int top, int w, int h,
+                                   const char *columns, const char *rows,
+                                   const char *tabs, int active,
+                                   const char *parent_id, int depth);
+void vws_template_foreach_ctrl_p(const char *name, VwsTemplateCtrlPNFn fn, void *ud);
+
 #ifdef __cplusplus
 }
 #endif

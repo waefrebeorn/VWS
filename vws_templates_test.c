@@ -142,6 +142,38 @@ int main(void) {
         vws_form_free(f);
     }
 
+    /* 5. Tab nesting: pages are children of the tabcontrol (not flat), and the
+     * flat dialog has no nesting.  This is the recursive emitter's contract. */
+    VwsForm *tf = vws_form_new("x", 1, 1);
+    CHECK(tf != NULL, "tabs form_new");
+    if (tf) {
+        CHECK(vws_form_load_template("tabs", tf), "tabs loads");
+        CHECK(tf->count == 1, "tabs has one top-level control (pages nested)");
+        VwsControl *tc = vws_form_find(tf, "Tabs");
+        CHECK(tc != NULL, "tabs tabcontrol exists");
+        if (tc) {
+            int npages = 0;
+            for (VwsControl *c = tc->children; c; c = c->child_next) npages++;
+            CHECK(npages == 2, "tabcontrol has two page children");
+            VwsControl *p0 = tc->children;
+            VwsControl *p1 = p0 ? p0->child_next : NULL;
+            CHECK(p0 != NULL && strcmp(p0->id, "p0") == 0, "first page is p0");
+            CHECK(p1 != NULL && strcmp(p1->id, "p1") == 0, "second page is p1");
+            if (p0 && p0->children) CHECK(strcmp(p0->children->id, "l0") == 0, "p0 holds l0");
+            if (p1 && p1->children) CHECK(strcmp(p1->children->id, "l1") == 0, "p1 holds l1");
+        }
+        vws_form_free(tf);
+    }
+    VwsForm *df = vws_form_new("x", 1, 1);
+    CHECK(df != NULL, "dialog form_new");
+    if (df) {
+        CHECK(vws_form_load_template("dialog", df), "dialog loads (flat)");
+        bool nested = false;
+        for (VwsControl *c = df->controls; c; c = c->next) if (c->children) nested = true;
+        CHECK(!nested, "flat dialog has no nested controls");
+        vws_form_free(df);
+    }
+
     if (g_fail == 0) printf("VWS TEMPLATES: ALL PASS\n");
     else            printf("VWS TEMPLATES: %d FAIL\n", g_fail);
     return g_fail ? 1 : 0;

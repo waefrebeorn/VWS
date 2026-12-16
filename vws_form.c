@@ -23,20 +23,56 @@ VwsForm *vws_form_new(const char *title, int width, int height) {
 
 /* ---------------------------------------------------- new from a template */
 
-static void add_template_ctrl(void *ud, const char *id, const char *cls,
-                              const char *text, const char *handler,
-                              int left, int top, int w, int h,
-                              const char *columns, const char *rows,
-                              const char *tabs, int active) {
-    VwsForm *f = (VwsForm *)ud;
-    VwsControl *c = vws_form_add(f, id, cls, left, top, w, h);
-    if (!c) return;
-    if (text && text[0]) vws_form_set_text(f, id, text);
-    if (handler && handler[0]) vws_form_set_handler(f, id, handler);
+/* Build one template control (root via vws_form_add, child via
+ * vws_control_new/add_child) and configure it exactly as add_template_ctrl
+ * did, but directly on the control (vws_form_set_* only finds top-level, so
+ * children must be configured in place). */
+typedef struct { VwsForm *f; struct { char id[64]; VwsControl *c; } *v; int n, cap; } TplBuild;
+
+static VwsControl *tpl_find(TplBuild *b, const char *id) {
+    for (int i = 0; i < b->n; i++) if (!strcmp(b->v[i].id, id)) return b->v[i].c;
+    return NULL;
+}
+
+static void tpl_configure(VwsControl *c, const char *text, const char *handler,
+                          const char *columns, const char *rows, const char *tabs, int active) {
+    if (text && text[0]) snprintf(c->text, sizeof c->text, "%s", text);
+    if (handler && handler[0]) {
+        int slot = -1;
+        for (int i = 0; i < c->nevents; i++) if (!strcmp(c->events[i].event, "onclick")) { slot = i; break; }
+        if (slot >= 0) snprintf(c->events[slot].fn, sizeof c->events[slot].fn, "%s", handler);
+        else { snprintf(c->events[c->nevents].event, sizeof c->events[c->nevents].event, "onclick");
+               snprintf(c->events[c->nevents].fn, sizeof c->events[c->nevents].fn, "%s", handler); c->nevents++; }
+        snprintf(c->handler, sizeof c->handler, "%s", handler);
+    }
     free(c->columns); c->columns = columns ? strdup(columns) : NULL;
     free(c->rows);    c->rows    = rows    ? strdup(rows)    : NULL;
     free(c->tabs);    c->tabs    = tabs    ? strdup(tabs)    : NULL;
     c->active = active;
+}
+
+static void tpl_add(void *ud, const char *id, const char *cls, const char *text,
+                    const char *handler, int left, int top, int w, int h,
+                    const char *columns, const char *rows, const char *tabs, int active,
+                    const char *parent_id, int depth) {
+    TplBuild *b = (TplBuild *)ud;
+    VwsControl *c;
+    (void)depth;
+    if (parent_id && parent_id[0]) {
+        VwsControl *p = tpl_find(b, parent_id);
+        if (!p) return;
+        c = vws_control_new(id, cls, left, top, w, h);
+        if (!c) return;
+        tpl_configure(c, text, handler, columns, rows, tabs, active);
+        vws_control_add_child(p, c);
+    } else {
+        c = vws_form_add(b->f, id, cls, left, top, w, h);
+        if (!c) return;
+        tpl_configure(c, text, handler, columns, rows, tabs, active);
+    }
+    if (b->n == b->cap) { b->cap = b->cap ? b->cap * 2 : 32; b->v = realloc(b->v, (size_t)b->cap * sizeof *b->v); if (!b->v) return; }
+    snprintf(b->v[b->n].id, sizeof b->v[b->n].id, "%s", id);
+    b->v[b->n].c = c; b->n++;
 }
 
 bool vws_form_load_template(const char *name, VwsForm *f) {
@@ -46,10 +82,11 @@ bool vws_form_load_template(const char *name, VwsForm *f) {
     snprintf(f->title, sizeof f->title, "%s", vws_template_title(name));
     f->width  = t->def_w;
     f->height = t->def_h;
-    vws_template_foreach_ctrl(name, add_template_ctrl, f);
+    TplBuild b = { f, NULL, 0, 0 };
+    vws_template_foreach_ctrl_p(name, tpl_add, &b);   /* pre-order: parent before child */
+    free(b.v);
     return true;
 }
-
 static void free_handlers(VwsForm *f) {
     for (int i = 0; i < f->nhandlers; i++) free(f->handlers[i].body);
     free(f->handlers);

@@ -19,7 +19,7 @@
 
 /* ----------------------------------------------------------- template data */
 
-typedef struct {
+typedef struct TCtrl {
     const char *id;
     const char *cls;
     const char *text;
@@ -29,6 +29,8 @@ typedef struct {
     const char *rows;      /* listview: Lua 2D fragment, or NULL */
     const char *tabs;      /* tabcontrol: Lua array fragment, or NULL */
     int         active;    /* tabcontrol: active page, -1 = none */
+    const struct TCtrl *children; /* nested controls (tabcontrol pages); NULL = none */
+    int          nchildren;
 } TCtrl;
 
 typedef struct {
@@ -309,10 +311,29 @@ static const TDef T_WINAPP = {
     WINAPP_CTRLS, (int)(sizeof WINAPP_CTRLS / sizeof WINAPP_CTRLS[0]),
     NULL, 0,
 };
+
+/* --- Tabs (tabcontrol with pages) -------------------------------------- */
+static const TCtrl TABS_L0 = { "l0", "label", "General contents", NULL, 16, 24, 260, 40, NULL, NULL, NULL, -1, NULL, 0 };
+static const TCtrl TABS_L1 = { "l1", "label", "Advanced contents", NULL, 16, 24, 260, 40, NULL, NULL, NULL, -1, NULL, 0 };
+static const TCtrl TABS_P0_ITEMS[] = { TABS_L0 };
+static const TCtrl TABS_P1_ITEMS[] = { TABS_L1 };
+static const TCtrl TABS_P0 = { "p0", "groupbox", "General", NULL, 8, 8, 284, 184, NULL, NULL, NULL, -1, TABS_P0_ITEMS, 1 };
+static const TCtrl TABS_P1 = { "p1", "groupbox", "Advanced", NULL, 8, 8, 284, 184, NULL, NULL, NULL, -1, TABS_P1_ITEMS, 1 };
+static const TCtrl TABS_PAGES[] = { TABS_P0, TABS_P1 };
+static const TCtrl TABS_CTRLS[] = {
+    { "Tabs", "tabcontrol", "", NULL, 16, 16, 448, 264,
+      NULL, NULL, "{'General','Advanced'}", 0, TABS_PAGES, 2 },
+};
+static const TDef T_TABS = {
+    "tabs", "Tabbed Pages", "A tabcontrol with two pages, each holding a label.",
+    480, 320, "Tabs",
+    TABS_CTRLS, (int)(sizeof TABS_CTRLS / sizeof TABS_CTRLS[0]),
+    NULL, 0,
+};
 /* --- the library, in picker order -------------------------------------- */
 static const TDef *const TEMPLATES[] = {
     &T_BLANK, &T_DIALOG, &T_LIST, &T_SETTINGS,
-    &T_TOOLBAR, &T_FORM, &T_IMAGE, &T_PROGRESS, &T_CALC, &T_THEME, &T_WINAPP,
+    &T_TOOLBAR, &T_FORM, &T_IMAGE, &T_PROGRESS, &T_CALC, &T_THEME, &T_WINAPP, &T_TABS,
 };
 
 #define TEMPLATE_COUNT ((int)(sizeof TEMPLATES / sizeof TEMPLATES[0]))
@@ -353,6 +374,30 @@ const char *vws_template_title(const char *name) {
     return t ? t->title : NULL;
 }
 
+
+/* Pre-order (parent before children) walk with the parent id and depth, so a
+ * builder can attach nested controls.  foreach_ctrl stays top-level-only for
+ * flat consumers; this is the full tree view. */
+typedef void (*VwsTemplateCtrlPNFn)(void *ud, const char *id, const char *cls,
+                                   const char *text, const char *handler,
+                                   int left, int top, int w, int h,
+                                   const char *columns, const char *rows,
+                                   const char *tabs, int active,
+                                   const char *parent_id, int depth);
+static void foreach_p_rec(const TCtrl *c, const char *parent_id, int depth,
+                          VwsTemplateCtrlPNFn fn, void *ud) {
+    if (!c) return;
+    fn(ud, c->id, c->cls, c->text, c->handler, c->left, c->top, c->w, c->h,
+       c->columns, c->rows, c->tabs, c->active, parent_id, depth);
+    for (int i = 0; i < c->nchildren; i++)
+        foreach_p_rec(&c->children[i], c->id, depth + 1, fn, ud);
+}
+void vws_template_foreach_ctrl_p(const char *name, VwsTemplateCtrlPNFn fn, void *ud) {
+    const TDef *t = find(name);
+    if (!t || !fn) return;
+    for (int i = 0; i < t->nctrls; i++)   /* every top-level control, then its subtree */
+        foreach_p_rec(&t->ctrls[i], NULL, 0, fn, ud);
+}
 void vws_template_foreach_ctrl(const char *name, VwsTemplateCtrlFn fn, void *ud) {
     const TDef *t = find(name);
     if (!t || !fn) return;
@@ -431,6 +476,39 @@ static bool put_lit(Buf *b, const char *s) {
     return put(b, "\"");
 }
 
+
+/* Emit one template control (and, when it has children, a `children = {}`
+ * block) at the given indent.  For a control with no children this emits
+ * byte-identical output to the old flat loop, so flat templates are
+ * unchanged. */
+static bool emit_ctrl(Buf *b, const TCtrl *c, int indent) {
+    for (int z = 0; z < indent; z++) if (!put(b, " ")) return false;
+    if (!putf(b, "wet.%s { id=", c->cls)) return false;
+    if (!put_lit(b, c->id)) return false;
+    if (!putf(b, ", left=%d, top=%d, w=%d, h=%d", c->left, c->top, c->w, c->h)) return false;
+    if (c->text && c->text[0]) { if (!put(b, ", text=")) return false; if (!put_lit(b, c->text)) return false; }
+    if (c->handler && c->handler[0]) { if (!putf(b, ", onclick=%s", c->handler)) return false; }
+    if (strcmp(c->cls, "listview") == 0) {
+        if (c->columns) { if (!put(b, ", columns=")) return false; if (!put(b, c->columns)) return false; }
+        if (c->rows)    { if (!put(b, ", rows="))    return false; if (!put(b, c->rows))    return false; }
+    } else if (strcmp(c->cls, "tabcontrol") == 0) {
+        if (c->tabs)    { if (!put(b, ", tabs="))    return false; if (!put(b, c->tabs))    return false; }
+        if (c->active >= 0) { if (!putf(b, ", active=%d", c->active)) return false; }
+    }
+    if (c->nchildren > 0) {
+        if (!put(b, ", children = {")) return false;
+        for (int k = 0; k < c->nchildren; k++) {
+            if (!put(b, "\n")) return false;
+            for (int z = 0; z < indent + 1; z++) if (!put(b, " ")) return false;
+            if (!emit_ctrl(b, &c->children[k], indent + 1)) return false;
+            if (k + 1 < c->nchildren) { if (!put(b, ",")) return false; }
+        }
+        if (!put(b, "\n")) return false;
+        for (int z = 0; z < indent; z++) if (!put(b, " ")) return false;
+        if (!put(b, "}")) return false;
+    }
+    return put(b, " }");
+}
 char *vws_template_emit(const char *name) {
     const TDef *t = find(name);
     if (!t) return NULL;
@@ -461,26 +539,8 @@ char *vws_template_emit(const char *name) {
     } else {
         ok = ok && put(&b, "    children = {\n");
         for (int i = 0; i < t->nctrls && ok; i++) {
-            const TCtrl *c = &t->ctrls[i];
-            ok = ok && putf(&b, "      wet.%s { id=", c->cls);
-            ok = ok && put_lit(&b, c->id);
-            ok = ok && putf(&b, ", left=%d, top=%d, w=%d, h=%d",
-                            c->left, c->top, c->w, c->h);
-            if (c->text && c->text[0]) {
-                ok = ok && put(&b, ", text=");
-                ok = ok && put_lit(&b, c->text);
-            }
-            if (c->handler && c->handler[0]) {
-                ok = ok && putf(&b, ", onclick=%s", c->handler);
-            }
-                        if (strcmp(c->cls, "listview") == 0) {
-                if (c->columns) { ok = ok && put(&b, ", columns="); ok = ok && put(&b, c->columns); }
-                if (c->rows)    { ok = ok && put(&b, ", rows=");    ok = ok && put(&b, c->rows); }
-            } else if (strcmp(c->cls, "tabcontrol") == 0) {
-                if (c->tabs)    { ok = ok && put(&b, ", tabs=");    ok = ok && put(&b, c->tabs); }
-                if (c->active >= 0) ok = ok && putf(&b, ", active=%d", c->active);
-            }
-            ok = ok && put(&b, " },\n");
+            ok = ok && emit_ctrl(&b, &t->ctrls[i], 6);
+            ok = ok && put(&b, ",\n");
         }
         ok = ok && put(&b, "    },\n");
     }
