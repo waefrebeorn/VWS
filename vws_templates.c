@@ -58,10 +58,10 @@ static const TDef T_BLANK = {
 
 /* --- Dialog ------------------------------------------------------------ */
 static const TCtrl DIALOG_CTRLS[] = {
-    { "Prompt",  "label",    "Your text here", NULL,         32,  40, 200, 20 },
-    { "Answer",  "textbox",  "",               NULL,         32,  68, 296, 24 },
-    { "OK",      "button",   "OK",             "OK_Click",   200, 116,  64, 28 },
-    { "Cancel",  "button",   "Cancel",         "Cancel_Click",272,116,  64, 28 },
+    { "Prompt",  "label",    "Your text here", NULL,         32,  40, 200, 20 , NULL, NULL, NULL, -1},
+    { "Answer",  "textbox",  "",               NULL,         32,  68, 296, 24 , NULL, NULL, NULL, -1},
+    { "OK",      "button",   "OK",             "OK_Click",   200, 116,  64, 28 , NULL, NULL, NULL, -1},
+    { "Cancel",  "button",   "Cancel",         "Cancel_Click",272,116,  64, 28 , NULL, NULL, NULL, -1},
 };
 static const THandler DIALOG_HANDLERS[] = {
     { "OK_Click",     "  wet.messagebox(\"OK\", wet.find(\"Answer\").text or \"\")\n" },
@@ -76,12 +76,12 @@ static const TDef T_DIALOG = {
 
 /* --- List and detail --------------------------------------------------- */
 static const TCtrl LIST_CTRLS[] = {
-    { "Items",   "listbox",  "",          "Items_Select", 16,  16, 200, 200 },
-    { "Detail",  "groupbox", "Detail",    NULL,           232, 16, 232, 120 },
-    { "DetailText", "label", "",          NULL,           248, 48, 200, 60 },
-    { "Add",     "button",   "Add",       "Add_Click",    232, 152, 110, 28 },
-    { "Remove",  "button",   "Remove",    "Remove_Click", 354, 152, 110, 28 },
-    { "Status",  "label",    "0 items",   NULL,           16, 240, 448, 20 },
+    { "Items",   "listbox",  "",          "Items_Select", 16,  16, 200, 200 , NULL, NULL, NULL, -1},
+    { "Detail",  "groupbox", "Detail",    NULL,           232, 16, 232, 120 , NULL, NULL, NULL, -1},
+    { "DetailText", "label", "",          NULL,           248, 48, 200, 60 , NULL, NULL, NULL, -1},
+    { "Add",     "button",   "Add",       "Add_Click",    232, 152, 110, 28 , NULL, NULL, NULL, -1},
+    { "Remove",  "button",   "Remove",    "Remove_Click", 354, 152, 110, 28 , NULL, NULL, NULL, -1},
+    { "Status",  "label",    "0 items",   NULL,           16, 240, 448, 20 , NULL, NULL, NULL, -1},
 };
 static const THandler LIST_HANDLERS[] = {
     { "Items_Select", "  wet.find(\"DetailText\").text = wet.find(\"Items\").text\n" },
@@ -97,15 +97,15 @@ static const TDef T_LIST = {
 
 /* --- Settings ---------------------------------------------------------- */
 static const TCtrl SETTINGS_CTRLS[] = {
-    { "LblName",  "label",   "Name:",   NULL,           24,  28,  80, 20 },
-    { "Name",     "textbox", "",        NULL,           120, 24, 260, 24 },
-    { "LblTheme", "label",   "Theme:",  NULL,           24,  68,  80, 20 },
-    { "Theme",    "textbox", "",        NULL,           120, 64, 260, 24 },
-    { "Dark",     "checkbox","Dark",    NULL,           120, 104, 200, 24 },
-    { "LblVol",   "label",   "Volume:", NULL,           24,  148, 80, 20 },
-    { "Volume",   "slider",  "",        NULL,           120, 144, 200, 24 },
-    { "Apply",    "button",  "Apply",   "Apply_Click",  200, 240,  88, 28 },
-    { "Cancel",   "button",  "Cancel",  "Cancel_Click", 300, 240,  88, 28 },
+    { "LblName",  "label",   "Name:",   NULL,           24,  28,  80, 20 , NULL, NULL, NULL, -1},
+    { "Name",     "textbox", "",        NULL,           120, 24, 260, 24 , NULL, NULL, NULL, -1},
+    { "LblTheme", "label",   "Theme:",  NULL,           24,  68,  80, 20 , NULL, NULL, NULL, -1},
+    { "Theme",    "textbox", "",        NULL,           120, 64, 260, 24 , NULL, NULL, NULL, -1},
+    { "Dark",     "checkbox","Dark",    NULL,           120, 104, 200, 24 , NULL, NULL, NULL, -1},
+    { "LblVol",   "label",   "Volume:", NULL,           24,  148, 80, 20 , NULL, NULL, NULL, -1},
+    { "Volume",   "slider",  "",        NULL,           120, 144, 200, 24 , NULL, NULL, NULL, -1},
+    { "Apply",    "button",  "Apply",   "Apply_Click",  200, 240,  88, 28 , NULL, NULL, NULL, -1},
+    { "Cancel",   "button",  "Cancel",  "Cancel_Click", 300, 240,  88, 28 , NULL, NULL, NULL, -1},
 };
 static const THandler SETTINGS_HANDLERS[] = {
     { "Apply_Click",  "  wet.messagebox(\"Saved\", \"Settings\")\n" },
@@ -120,10 +120,10 @@ static const TDef T_SETTINGS = {
 
 /* --- Toolbar workspace ------------------------------------------------- */
 static const TCtrl TOOLBAR_CTRLS[] = {
-    { "New",    "button", "New",    "New_Click",    16,  16, 88, 28 },
-    { "Open",   "button", "Open",   "Open_Click",   112, 16, 88, 28 },
-    { "Save",   "button", "Save",   "Save_Click",   208, 16, 88, 28 },
-    { "Workspace", "groupbox", "Workspace", NULL,   16,  60, 488, 264 },
+    { "New",    "button", "New",    "New_Click",    16,  16, 88, 28 , NULL, NULL, NULL, -1},
+    { "Open",   "button", "Open",   "Open_Click",   112, 16, 88, 28 , NULL, NULL, NULL, -1},
+    { "Save",   "button", "Save",   "Save_Click",   208, 16, 88, 28 , NULL, NULL, NULL, -1},
+    { "Workspace", "groupbox", "Workspace", NULL,   16,  60, 488, 264 , NULL, NULL, NULL, -1},
 };
 static const THandler TOOLBAR_HANDLERS[] = {
     { "New_Click",  "  wet.messagebox(\"New\", \"Toolbar\")\n" },
@@ -139,13 +139,13 @@ static const TDef T_TOOLBAR = {
 
 /* --- Input form -------------------------------------------------------- */
 static const TCtrl FORM_CTRLS[] = {
-    { "LblFirst", "label",  "First:",  NULL,            24,  28, 90, 20 },
-    { "First",    "textbox","",        NULL,            120, 24, 240, 24 },
-    { "LblLast",  "label",  "Last:",   NULL,            24,  68, 90, 20 },
-    { "Last",     "textbox","",        NULL,            120, 64, 240, 24 },
-    { "LblEmail", "label",  "Email:",  NULL,            24, 108, 90, 20 },
-    { "Email",    "textbox","",        NULL,            120, 104, 240, 24 },
-    { "Submit",   "button", "Submit",  "Submit_Click",  240, 160, 120, 28 },
+    { "LblFirst", "label",  "First:",  NULL,            24,  28, 90, 20 , NULL, NULL, NULL, -1},
+    { "First",    "textbox","",        NULL,            120, 24, 240, 24 , NULL, NULL, NULL, -1},
+    { "LblLast",  "label",  "Last:",   NULL,            24,  68, 90, 20 , NULL, NULL, NULL, -1},
+    { "Last",     "textbox","",        NULL,            120, 64, 240, 24 , NULL, NULL, NULL, -1},
+    { "LblEmail", "label",  "Email:",  NULL,            24, 108, 90, 20 , NULL, NULL, NULL, -1},
+    { "Email",    "textbox","",        NULL,            120, 104, 240, 24 , NULL, NULL, NULL, -1},
+    { "Submit",   "button", "Submit",  "Submit_Click",  240, 160, 120, 28 , NULL, NULL, NULL, -1},
 };
 static const THandler FORM_HANDLERS[] = {
     { "Submit_Click",
@@ -161,10 +161,10 @@ static const TDef T_FORM = {
 
 /* --- Image viewer ------------------------------------------------------ */
 static const TCtrl IMAGE_CTRLS[] = {
-    { "Picture", "image",  "",           NULL,            16,  16, 256, 256 },
-    { "ZoomIn",  "button", "Zoom In",    "ZoomIn_Click",  288, 180,  64, 28 },
-    { "ZoomOut", "button", "Zoom Out",   "ZoomOut_Click", 360, 180,  64, 28 },
-    { "Caption", "label",  "No image",   NULL,            16,  288, 408, 20 },
+    { "Picture", "image",  "",           NULL,            16,  16, 256, 256 , NULL, NULL, NULL, -1},
+    { "ZoomIn",  "button", "Zoom In",    "ZoomIn_Click",  288, 180,  64, 28 , NULL, NULL, NULL, -1},
+    { "ZoomOut", "button", "Zoom Out",   "ZoomOut_Click", 360, 180,  64, 28 , NULL, NULL, NULL, -1},
+    { "Caption", "label",  "No image",   NULL,            16,  288, 408, 20 , NULL, NULL, NULL, -1},
 };
 static const THandler IMAGE_HANDLERS[] = {
     { "ZoomIn_Click",  "  wet.messagebox(\"Zoom in\", \"Viewer\")\n" },
@@ -179,10 +179,10 @@ static const TDef T_IMAGE = {
 
 /* --- Progress ---------------------------------------------------------- */
 static const TCtrl PROGRESS_CTRLS[] = {
-    { "Progress", "progress", "",          NULL,           24, 32, 352, 20 },
-    { "Status",   "label",    "Idle",      NULL,           24, 72, 352, 20 },
-    { "Start",    "button",   "Start",     "Start_Click",  150, 112, 88, 28 },
-    { "Cancel",   "button",   "Cancel",    "Cancel_Click", 250, 112, 88, 28 },
+    { "Progress", "progress", "",          NULL,           24, 32, 352, 20 , NULL, NULL, NULL, -1},
+    { "Status",   "label",    "Idle",      NULL,           24, 72, 352, 20 , NULL, NULL, NULL, -1},
+    { "Start",    "button",   "Start",     "Start_Click",  150, 112, 88, 28 , NULL, NULL, NULL, -1},
+    { "Cancel",   "button",   "Cancel",    "Cancel_Click", 250, 112, 88, 28 , NULL, NULL, NULL, -1},
 };
 static const THandler PROGRESS_HANDLERS[] = {
     { "Start_Click",  "  wet.find(\"Status\").text = \"Working...\"\n" },
@@ -206,25 +206,25 @@ static const TDef T_PROGRESS = {
  * key is a one-line change to the control table.
  */
 static const TCtrl CALC_CTRLS[] = {
-    { "Display", "label", "0",  NULL,  16,  16, 368, 40 },
-    /* row 1 */ { "KeyC",   "button", "C", "Key",  16,  72, 72, 44 },
-                { "KeyPct", "button", "%", "Key", 112,  72, 72, 44 },
-                { "KeyDiv", "button", "/", "Key", 208,  72, 72, 44 },
-                { "KeyMul", "button", "*", "Key", 304,  72, 72, 44 },
-    /* row 2 */ { "Key7",   "button", "7", "Key",  16, 124, 72, 44 },
-                { "Key8",   "button", "8", "Key", 112, 124, 72, 44 },
-                { "Key9",   "button", "9", "Key", 208, 124, 72, 44 },
-                { "KeySub", "button", "-", "Key", 304, 124, 72, 44 },
-    /* row 3 */ { "Key4",   "button", "4", "Key",  16, 176, 72, 44 },
-                { "Key5",   "button", "5", "Key", 112, 176, 72, 44 },
-                { "Key6",   "button", "6", "Key", 208, 176, 72, 44 },
-                { "KeyAdd", "button", "+", "Key", 304, 176, 72, 44 },
-    /* row 4 */ { "Key1",   "button", "1", "Key",  16, 228, 72, 44 },
-                { "Key2",   "button", "2", "Key", 112, 228, 72, 44 },
-                { "Key3",   "button", "3", "Key", 208, 228, 72, 44 },
-                { "KeyEq",  "button", "=", "Key", 304, 228, 72, 44 },
-    /* row 5 */ { "Key0",   "button", "0", "Key",  16, 280, 72, 44 },
-                { "KeyDot", "button", ".", "Key", 112, 280, 72, 44 },
+    { "Display", "label", "0",  NULL,  16,  16, 368, 40 , NULL, NULL, NULL, -1},
+    /* row 1 */ { "KeyC",   "button", "C", "Key",  16,  72, 72, 44 , NULL, NULL, NULL, -1},
+                { "KeyPct", "button", "%", "Key", 112,  72, 72, 44 , NULL, NULL, NULL, -1},
+                { "KeyDiv", "button", "/", "Key", 208,  72, 72, 44 , NULL, NULL, NULL, -1},
+                { "KeyMul", "button", "*", "Key", 304,  72, 72, 44 , NULL, NULL, NULL, -1},
+    /* row 2 */ { "Key7",   "button", "7", "Key",  16, 124, 72, 44 , NULL, NULL, NULL, -1},
+                { "Key8",   "button", "8", "Key", 112, 124, 72, 44 , NULL, NULL, NULL, -1},
+                { "Key9",   "button", "9", "Key", 208, 124, 72, 44 , NULL, NULL, NULL, -1},
+                { "KeySub", "button", "-", "Key", 304, 124, 72, 44 , NULL, NULL, NULL, -1},
+    /* row 3 */ { "Key4",   "button", "4", "Key",  16, 176, 72, 44 , NULL, NULL, NULL, -1},
+                { "Key5",   "button", "5", "Key", 112, 176, 72, 44 , NULL, NULL, NULL, -1},
+                { "Key6",   "button", "6", "Key", 208, 176, 72, 44 , NULL, NULL, NULL, -1},
+                { "KeyAdd", "button", "+", "Key", 304, 176, 72, 44 , NULL, NULL, NULL, -1},
+    /* row 4 */ { "Key1",   "button", "1", "Key",  16, 228, 72, 44 , NULL, NULL, NULL, -1},
+                { "Key2",   "button", "2", "Key", 112, 228, 72, 44 , NULL, NULL, NULL, -1},
+                { "Key3",   "button", "3", "Key", 208, 228, 72, 44 , NULL, NULL, NULL, -1},
+                { "KeyEq",  "button", "=", "Key", 304, 228, 72, 44 , NULL, NULL, NULL, -1},
+    /* row 5 */ { "Key0",   "button", "0", "Key",  16, 280, 72, 44 , NULL, NULL, NULL, -1},
+                { "KeyDot", "button", ".", "Key", 112, 280, 72, 44 , NULL, NULL, NULL, -1},
 };
 static const THandler CALC_HANDLERS[] = {
     { "Key",
@@ -269,13 +269,13 @@ static const TDef T_CALC = {
  * dispatched on self.text, so adding a theme is one control-table line.
  */
 static const TCtrl THEME_CTRLS[] = {
-    { "Current", "label", "Theme: light", NULL,            16,  16, 348, 24 },
-    { "TLight",  "button", "Light", "Pick",                16,  60,  66, 36 },
-    { "TWin98",  "button", "Win98", "Pick",                86,  60,  66, 36 },
-    { "TXP",     "button", "XP",    "Pick",               156,  60,  66, 36 },
-    { "TWuBu",   "button", "WuBu",  "Pick",               226,  60,  66, 36 },
-    { "TDark",   "button", "Dark",  "Pick",               296,  60,  66, 36 },
-    { "Hint",    "label", "The whole desktop restyles.", NULL, 16, 116, 348, 20 },
+    { "Current", "label", "Theme: light", NULL,            16,  16, 348, 24 , NULL, NULL, NULL, -1},
+    { "TLight",  "button", "Light", "Pick",                16,  60,  66, 36 , NULL, NULL, NULL, -1},
+    { "TWin98",  "button", "Win98", "Pick",                86,  60,  66, 36 , NULL, NULL, NULL, -1},
+    { "TXP",     "button", "XP",    "Pick",               156,  60,  66, 36 , NULL, NULL, NULL, -1},
+    { "TWuBu",   "button", "WuBu",  "Pick",               226,  60,  66, 36 , NULL, NULL, NULL, -1},
+    { "TDark",   "button", "Dark",  "Pick",               296,  60,  66, 36 , NULL, NULL, NULL, -1},
+    { "Hint",    "label", "The whole desktop restyles.", NULL, 16, 116, 348, 20 , NULL, NULL, NULL, -1},
 };
 static const THandler THEME_HANDLERS[] = {
     { "Pick",
