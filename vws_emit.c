@@ -136,6 +136,13 @@ void vws_emit_applet(const VwsForm *f, VwsSource *handlers, char **out) {
                 }
                 emit_line(&buf, &cap, &len, "}");
             }
+            if (strcmp(c->cls, "listview") == 0) {
+                if (c->columns) emit_line(&buf, &cap, &len, ", columns=%s", c->columns);
+                if (c->rows)    emit_line(&buf, &cap, &len, ", rows=%s", c->rows);
+            } else if (strcmp(c->cls, "tabcontrol") == 0) {
+                if (c->tabs) emit_line(&buf, &cap, &len, ", tabs=%s", c->tabs);
+                if (c->active >= 0) emit_line(&buf, &cap, &len, ", active=%d", c->active);
+            }
             /* Every wired event, not just onclick. */
             if (c->nevents > 0) {
                 for (int i = 0; i < c->nevents; i++)

@@ -53,7 +53,9 @@ const char *vws_template_title(const char *name);
  * without parsing emitted text and without a second copy of the data. */
 typedef void (*VwsTemplateCtrlFn)(void *ud, const char *id, const char *cls,
                                   const char *text, const char *handler,
-                                  int left, int top, int w, int h);
+                                  int left, int top, int w, int h,
+                                  const char *columns, const char *rows,
+                                  const char *tabs, int active);
 void vws_template_foreach_ctrl(const char *name, VwsTemplateCtrlFn fn, void *ud);
 
 #ifdef __cplusplus

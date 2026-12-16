@@ -76,6 +76,10 @@ struct VwsControl {
     int   selected;      /* listbox index, -1 = none      */
     char *items;         /* listbox items, '\n'-separated, owned; NULL = none */
     char  src[256];      /* image path                    */
+    char *columns;       /* listview column titles as a Lua array fragment, e.g. {'Name','Size'}; owned */
+    char *rows;          /* listview rows as a Lua 2D array fragment, e.g. {{'a','1'}}; owned */
+    char *tabs;          /* tabcontrol labels as a Lua array fragment; owned */
+    int   active;        /* tabcontrol active page, -1 = none */
 };
 
 /* ------------------------------------------------------------------ form */

@@ -38,6 +38,41 @@ static void read_text(WetWidget *w, char *out, size_t cap) {
 /* The per-class design properties a control carries beyond geometry+caption.
  * Read through the public C API so the loader tracks the framework, and
  * written back by the emitter only when they differ from its defaults. */
+static char *lv_cols_fragment(WetWidget *c) {
+    int nc = wet_listview_ncols(c);
+    if (nc <= 0) return NULL;
+    char *b = malloc(16); size_t len = 0; b[0] = '\0';
+    for (int k = 0; k < nc; k++) { const char *t = wet_listview_title(c, k); if (!t) t = "";
+        char tmp[600]; snprintf(tmp, sizeof tmp, "%s'%s'", k ? "," : "", t);
+        size_t add = strlen(tmp); char *nb = realloc(b, len + add + 1); if (!nb) { free(b); return NULL; } b = nb;
+        memcpy(b + len, tmp, add + 1); len += add; }
+    char *fb = malloc(len + 3); sprintf(fb, "{%s}", b); free(b); return fb;
+}
+static char *lv_rows_fragment(WetWidget *c) {
+    int nr = wet_listview_nrows(c), nc = wet_listview_ncols(c);
+    if (nr <= 0 || nc <= 0) return NULL;
+    char *b = malloc(16); size_t len = 0; b[0] = '\0';
+    for (int r = 0; r < nr; r++) {
+        char row[2048] = ""; size_t rl = 0;
+        for (int k = 0; k < nc; k++) { const char *cell = wet_listview_cell(c, r, k); if (!cell) cell = "";
+            char tmp[700]; snprintf(tmp, sizeof tmp, "%s'%s'", k ? "," : "", cell);
+            strncat(row, tmp, sizeof row - rl - 1); rl += strlen(tmp); }
+        char tmp[2100]; snprintf(tmp, sizeof tmp, "%s{%s}", r ? "," : "", row);
+        size_t add = strlen(tmp); char *nb = realloc(b, len + add + 1); if (!nb) { free(b); return NULL; } b = nb;
+        memcpy(b + len, tmp, add + 1); len += add; }
+    char *fb = malloc(len + 3); sprintf(fb, "{%s}", b); free(b); return fb;
+}
+static char *tc_tabs_fragment(WetWidget *c) {
+    int n = (int)wet_widget_nchildren(c); char buf[64];
+    if (n <= 0) return NULL;
+    char *b = malloc(16); size_t len = 0; b[0] = '\0';
+    for (int i = 0; i < n; i++) { const char *l = wet_tabcontrol_label(c, i);
+        if (!l) { snprintf(buf, sizeof buf, "Tab %d", i + 1); l = buf; }
+        char tmp[600]; snprintf(tmp, sizeof tmp, "%s'%s'", i ? "," : "", l);
+        size_t add = strlen(tmp); char *nb = realloc(b, len + add + 1); if (!nb) { free(b); return NULL; } b = nb;
+        memcpy(b + len, tmp, add + 1); len += add; }
+    char *fb = malloc(len + 3); sprintf(fb, "{%s}", b); free(b); return fb;
+}
 static void read_props(WetWidget *c, VwsControl *vc) {
     switch (wet_widget_class(c)) {
     case WET_CLASS_CHECKBOX:
@@ -88,6 +123,19 @@ static void read_props(WetWidget *c, VwsControl *vc) {
     case WET_CLASS_IMAGE: {
         const char *s = wet_image_path(c);
         if (s) snprintf(vc->src, sizeof vc->src, "%s", s);
+        break;
+    }
+    case WET_CLASS_LISTVIEW: {
+        vc->selected = wet_listview_selected(c);
+        free(vc->columns); vc->columns = NULL; free(vc->rows); vc->rows = NULL;
+        vc->columns = lv_cols_fragment(c);
+        vc->rows = lv_rows_fragment(c);
+        break;
+    }
+    case WET_CLASS_TABCONTROL: {
+        vc->active = wet_tabcontrol_active(c);
+        free(vc->tabs); vc->tabs = NULL;
+        vc->tabs = tc_tabs_fragment(c);
         break;
     }
     default:

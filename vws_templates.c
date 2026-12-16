@@ -25,6 +25,10 @@ typedef struct {
     const char *text;
     const char *handler;     /* Wua function name, or NULL */
     int         left, top, w, h;
+    const char *columns;   /* listview: Lua array fragment, or NULL */
+    const char *rows;      /* listview: Lua 2D fragment, or NULL */
+    const char *tabs;      /* tabcontrol: Lua array fragment, or NULL */
+    int         active;    /* tabcontrol: active page, -1 = none */
 } TCtrl;
 
 typedef struct {
@@ -287,10 +291,28 @@ static const TDef T_THEME = {
     THEME_HANDLERS, (int)(sizeof THEME_HANDLERS / sizeof THEME_HANDLERS[0]),
 };
 
+/* --- Windows Application ----------------------------------------------- */
+static const TCtrl WINAPP_CTRLS[] = {
+    { "File",   "button", "File",   NULL, 8,   8,  64, 28, NULL, NULL, NULL, -1 },
+    { "Edit",   "button", "Edit",   NULL, 76,  8,  64, 28, NULL, NULL, NULL, -1 },
+    { "View",   "button", "View",   NULL, 144, 8,  64, 28, NULL, NULL, NULL, -1 },
+    { "Help",   "button", "Help",   NULL, 212, 8,  64, 28, NULL, NULL, NULL, -1 },
+    { "files",  "listview", "", NULL, 8, 44, 384, 220,
+                  "{'Name','Size','Modified'}",
+                  "{{'README.md','2 KB','today'},{'main.c','24 KB','yesterday'},{'wubert.exe','1.2 MB','today'}}",
+                  NULL, -1 },
+    { "status", "label",   "Ready",  NULL, 8, 272, 384, 20, NULL, NULL, NULL, -1 },
+};
+static const TDef T_WINAPP = {
+    "winapp", "Windows Application", "A desktop-style app: menu bar, file list (listview), status bar.",
+    400, 300, "Windows Application",
+    WINAPP_CTRLS, (int)(sizeof WINAPP_CTRLS / sizeof WINAPP_CTRLS[0]),
+    NULL, 0,
+};
 /* --- the library, in picker order -------------------------------------- */
 static const TDef *const TEMPLATES[] = {
     &T_BLANK, &T_DIALOG, &T_LIST, &T_SETTINGS,
-    &T_TOOLBAR, &T_FORM, &T_IMAGE, &T_PROGRESS, &T_CALC, &T_THEME,
+    &T_TOOLBAR, &T_FORM, &T_IMAGE, &T_PROGRESS, &T_CALC, &T_THEME, &T_WINAPP,
 };
 
 #define TEMPLATE_COUNT ((int)(sizeof TEMPLATES / sizeof TEMPLATES[0]))
@@ -336,8 +358,9 @@ void vws_template_foreach_ctrl(const char *name, VwsTemplateCtrlFn fn, void *ud)
     if (!t || !fn) return;
     for (int i = 0; i < t->nctrls; i++) {
         const TCtrl *c = &t->ctrls[i];
-        fn(ud, c->id, c->cls, c->text, c->handler,
-           c->left, c->top, c->w, c->h);
+                fn(ud, c->id, c->cls, c->text, c->handler,
+           c->left, c->top, c->w, c->h,
+           c->columns, c->rows, c->tabs, c->active);
     }
 }
 
@@ -449,6 +472,13 @@ char *vws_template_emit(const char *name) {
             }
             if (c->handler && c->handler[0]) {
                 ok = ok && putf(&b, ", onclick=%s", c->handler);
+            }
+                        if (strcmp(c->cls, "listview") == 0) {
+                if (c->columns) { ok = ok && put(&b, ", columns="); ok = ok && put(&b, c->columns); }
+                if (c->rows)    { ok = ok && put(&b, ", rows=");    ok = ok && put(&b, c->rows); }
+            } else if (strcmp(c->cls, "tabcontrol") == 0) {
+                if (c->tabs)    { ok = ok && put(&b, ", tabs=");    ok = ok && put(&b, c->tabs); }
+                if (c->active >= 0) ok = ok && putf(&b, ", active=%d", c->active);
             }
             ok = ok && put(&b, " },\n");
         }

@@ -25,12 +25,18 @@ VwsForm *vws_form_new(const char *title, int width, int height) {
 
 static void add_template_ctrl(void *ud, const char *id, const char *cls,
                               const char *text, const char *handler,
-                              int left, int top, int w, int h) {
+                              int left, int top, int w, int h,
+                              const char *columns, const char *rows,
+                              const char *tabs, int active) {
     VwsForm *f = (VwsForm *)ud;
     VwsControl *c = vws_form_add(f, id, cls, left, top, w, h);
     if (!c) return;
     if (text && text[0]) vws_form_set_text(f, id, text);
     if (handler && handler[0]) vws_form_set_handler(f, id, handler);
+    free(c->columns); c->columns = columns ? strdup(columns) : NULL;
+    free(c->rows);    c->rows    = rows    ? strdup(rows)    : NULL;
+    free(c->tabs);    c->tabs    = tabs    ? strdup(tabs)    : NULL;
+    c->active = active;
 }
 
 bool vws_form_load_template(const char *name, VwsForm *f) {
@@ -54,7 +60,7 @@ static void free_handlers(VwsForm *f) {
 void vws_form_free(VwsForm *f) {
     if (!f) return;
     VwsControl *c = f->controls;
-    while (c) { VwsControl *n = c->next; free(c->items); free(c); c = n; }
+    while (c) { VwsControl *n = c->next; free(c->items); free(c->columns); free(c->rows); free(c->tabs); free(c); c = n; }
     free_handlers(f);
     free(f);
 }
@@ -210,6 +216,8 @@ const VwsPaletteItem *vws_palette(int *count) {
         { "textbox",  "TextBox", 120, 24 },
         { "checkbox", "CheckBox",120, 24 },
         { "listbox",  "ListBox", 140, 96 },
+        { "listview", "ListView",160, 96 },
+        { "tabcontrol","TabControl",160, 96 },
         { "progress", "Progress",140, 20 },
         { "slider",   "Slider",  140, 24 },
         { "groupbox", "GroupBox",160, 96 },
@@ -229,6 +237,8 @@ const char *const *vws_fields_for_class(const char *cls, int *count) {
     static const char *textbox[]   = { "left", "top", "w", "h", "text", "password" };
     static const char *checkbox[]  = { "left", "top", "w", "h", "text", "checked" };
     static const char *listbox[]   = { "left", "top", "w", "h", "items", "selected" };
+    static const char *listview[]  = { "left", "top", "w", "h", "columns", "rows", "selected" };
+    static const char *tabcontrol[]= { "left", "top", "w", "h", "tabs", "active" };
     static const char *progress[]  = { "left", "top", "w", "h", "value", "maximum" };
     static const char *slider[]    = { "left", "top", "w", "h", "value", "minimum", "maximum" };
     static const char *image[]     = { "left", "top", "w", "h", "src" };
@@ -240,6 +250,8 @@ const char *const *vws_fields_for_class(const char *cls, int *count) {
         else if (strcmp(cls, "textbox") == 0)   { tab = textbox;   n = (int)(sizeof textbox / sizeof textbox[0]); }
         else if (strcmp(cls, "checkbox") == 0)  { tab = checkbox;  n = (int)(sizeof checkbox / sizeof checkbox[0]); }
         else if (strcmp(cls, "listbox") == 0)   { tab = listbox;   n = (int)(sizeof listbox / sizeof listbox[0]); }
+        else if (strcmp(cls, "listview") == 0)  { tab = listview;  n = (int)(sizeof listview / sizeof listview[0]); }
+        else if (strcmp(cls, "tabcontrol") == 0) { tab = tabcontrol; n = (int)(sizeof tabcontrol / sizeof tabcontrol[0]); }
         else if (strcmp(cls, "progress") == 0)  { tab = progress;  n = (int)(sizeof progress / sizeof progress[0]); }
         else if (strcmp(cls, "slider") == 0)    { tab = slider;    n = (int)(sizeof slider / sizeof slider[0]); }
         else if (strcmp(cls, "image") == 0)     { tab = image;     n = (int)(sizeof image / sizeof image[0]); }
