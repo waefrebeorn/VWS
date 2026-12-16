@@ -80,6 +80,8 @@ struct VwsControl {
     char *rows;          /* listview rows as a Lua 2D array fragment, e.g. {{'a','1'}}; owned */
     char *tabs;          /* tabcontrol labels as a Lua array fragment; owned */
     int   active;        /* tabcontrol active page, -1 = none */
+    struct VwsControl *children;    /* nested controls (e.g. tabcontrol pages); owned */
+    struct VwsControl *child_next;  /* sibling link within a parent's children */
 };
 
 /* ------------------------------------------------------------------ form */
@@ -105,6 +107,8 @@ void     vws_form_free(VwsForm *f);
 
 VwsControl *vws_form_add(VwsForm *f, const char *id, const char *cls,
                          int left, int top, int w, int h);
+VwsControl *vws_control_new(const char *id, const char *cls, int left, int top, int w, int h);
+void vws_control_add_child(VwsControl *parent, VwsControl *child);
 VwsControl *vws_form_find(VwsForm *f, const char *id);
 VwsControl *vws_form_at(VwsForm *f, int x, int y);   /* topmost control */
 bool        vws_form_move(VwsForm *f, const char *id, int left, int top);

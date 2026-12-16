@@ -62,6 +62,61 @@ static void emit_line(char **out, size_t *cap, size_t *len, const char *fmt, ...
 
 /* ---------------------------------------------------------------- emitter */
 
+
+/* Emit one control definition (with nested children as a `children = {}`
+ * block) at the given indent.  Flat controls emit exactly as before. */
+static void emit_control(char **out, size_t *cap, size_t *len, const VwsControl *c, int indent) {
+    for (int z = 0; z < indent; z++) emit_line(out, cap, len, " ");
+    emit_line(out, cap, len, "wet.%s { id=", c->cls);
+    emit_lua_string(out, cap, len, c->id);
+    emit_line(out, cap, len, ", left=%d, top=%d, w=%d, h=%d", c->left, c->top, c->w, c->h);
+    if (c->text[0]) { emit_line(out, cap, len, ", text="); emit_lua_string(out, cap, len, c->text); }
+    if (c->checked)  emit_line(out, cap, len, ", checked=true");
+    if (c->password) emit_line(out, cap, len, ", password=true");
+    if (c->wrap)     emit_line(out, cap, len, ", wrap=true");
+    if (c->value)    emit_line(out, cap, len, ", value=%d", c->value);
+    if (c->minimum)  emit_line(out, cap, len, ", minimum=%d", c->minimum);
+    if (c->maximum != 100) emit_line(out, cap, len, ", maximum=%d", c->maximum);
+    if (c->selected >= 0) emit_line(out, cap, len, ", selected=%d", c->selected);
+    if (c->src[0]) { emit_line(out, cap, len, ", src="); emit_lua_string(out, cap, len, c->src); }
+    if (c->items && c->items[0]) {
+        emit_line(out, cap, len, ", items={");
+        const char *pp = c->items; bool first = true;
+        while (*pp) {
+            const char *e = strchr(pp, '\n'); size_t n = e ? (size_t)(e - pp) : strlen(pp);
+            char item[512]; if (n >= sizeof item) n = sizeof item - 1;
+            memcpy(item, pp, n); item[n] = '\0';
+            if (!first) emit_line(out, cap, len, ", "); first = false;
+            emit_lua_string(out, cap, len, item);
+            if (!e) break; pp = e + 1;
+        }
+        emit_line(out, cap, len, "}");
+    }
+    if (strcmp(c->cls, "listview") == 0) {
+        if (c->columns) emit_line(out, cap, len, ", columns=%s", c->columns);
+        if (c->rows)    emit_line(out, cap, len, ", rows=%s", c->rows);
+    } else if (strcmp(c->cls, "tabcontrol") == 0) {
+        if (c->tabs)    emit_line(out, cap, len, ", tabs=%s", c->tabs);
+        if (c->active >= 0) emit_line(out, cap, len, ", active=%d", c->active);
+    }
+    if (c->nevents > 0) { for (int i = 0; i < c->nevents; i++) emit_line(out, cap, len, ", %s=%s", c->events[i].event, c->events[i].fn); }
+    else if (c->handler[0]) emit_line(out, cap, len, ", onclick=%s", c->handler);
+    if (c->children) {
+        emit_line(out, cap, len, ", children = {");
+        int first = 1;
+        for (VwsControl *ch = c->children; ch; ch = ch->child_next) {
+            emit_line(out, cap, len, "\n");
+            for (int z = 0; z < indent + 1; z++) emit_line(out, cap, len, " ");
+            emit_control(out, cap, len, ch, indent + 1);
+            if (!first) emit_line(out, cap, len, ",");
+            first = 0;
+        }
+        emit_line(out, cap, len, "\n");
+        for (int z = 0; z < indent; z++) emit_line(out, cap, len, " ");
+        emit_line(out, cap, len, "}");
+    }
+    emit_line(out, cap, len, " }");
+}
 void vws_emit_applet(const VwsForm *f, VwsSource *handlers, char **out) {
     if (!f || !out) return;
 
@@ -94,64 +149,8 @@ void vws_emit_applet(const VwsForm *f, VwsSource *handlers, char **out) {
     } else {
         emit_line(&buf, &cap, &len, "    children = {\n");
         for (VwsControl *c = f->controls; c; c = c->next) {
-            emit_line(&buf, &cap, &len, "      wet.%s { id=", c->cls);
-            emit_lua_string(&buf, &cap, &len, c->id);
-            emit_line(&buf, &cap, &len, ", left=%d, top=%d, w=%d, h=%d",
-                      c->left, c->top, c->w, c->h);
-            if (c->text[0]) {
-                emit_line(&buf, &cap, &len, ", text=");
-                emit_lua_string(&buf, &cap, &len, c->text);
-            }
-            /* Per-class state, written only when it differs from the .WET
-             * constructor default (checked=false, value/minimum=0,
-             * maximum=100, selected=-1, password=false). */
-            if (c->checked)  emit_line(&buf, &cap, &len, ", checked=true");
-            if (c->password) emit_line(&buf, &cap, &len, ", password=true");
-            if (c->wrap)     emit_line(&buf, &cap, &len, ", wrap=true");
-            if (c->value)    emit_line(&buf, &cap, &len, ", value=%d", c->value);
-            if (c->minimum)  emit_line(&buf, &cap, &len, ", minimum=%d", c->minimum);
-            if (c->maximum != 100)
-                emit_line(&buf, &cap, &len, ", maximum=%d", c->maximum);
-            if (c->selected >= 0)
-                emit_line(&buf, &cap, &len, ", selected=%d", c->selected);
-            if (c->src[0]) {
-                emit_line(&buf, &cap, &len, ", src=");
-                emit_lua_string(&buf, &cap, &len, c->src);
-            }
-            if (c->items && c->items[0]) {
-                emit_line(&buf, &cap, &len, ", items={");
-                const char *p = c->items;
-                bool first = true;
-                while (*p) {
-                    const char *e = strchr(p, '\n');
-                    size_t n = e ? (size_t)(e - p) : strlen(p);
-                    char item[512];
-                    if (n >= sizeof item) n = sizeof item - 1;
-                    memcpy(item, p, n); item[n] = '\0';
-                    if (!first) emit_line(&buf, &cap, &len, ", ");
-                    first = false;
-                    emit_lua_string(&buf, &cap, &len, item);
-                    if (!e) break;
-                    p = e + 1;
-                }
-                emit_line(&buf, &cap, &len, "}");
-            }
-            if (strcmp(c->cls, "listview") == 0) {
-                if (c->columns) emit_line(&buf, &cap, &len, ", columns=%s", c->columns);
-                if (c->rows)    emit_line(&buf, &cap, &len, ", rows=%s", c->rows);
-            } else if (strcmp(c->cls, "tabcontrol") == 0) {
-                if (c->tabs) emit_line(&buf, &cap, &len, ", tabs=%s", c->tabs);
-                if (c->active >= 0) emit_line(&buf, &cap, &len, ", active=%d", c->active);
-            }
-            /* Every wired event, not just onclick. */
-            if (c->nevents > 0) {
-                for (int i = 0; i < c->nevents; i++)
-                    emit_line(&buf, &cap, &len, ", %s=%s",
-                              c->events[i].event, c->events[i].fn);
-            } else if (c->handler[0]) {
-                emit_line(&buf, &cap, &len, ", onclick=%s", c->handler);
-            }
-            emit_line(&buf, &cap, &len, " },\n");
+            emit_control(&buf, &cap, &len, c, 6);
+            emit_line(&buf, &cap, &len, ",\n");
         }
         emit_line(&buf, &cap, &len, "    },\n");
     }

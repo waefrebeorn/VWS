@@ -57,15 +57,46 @@ static void free_handlers(VwsForm *f) {
     f->nhandlers = 0;
 }
 
+static void free_control_tree(VwsControl *c) {
+    if (!c) return;
+    free(c->items); free(c->columns); free(c->rows); free(c->tabs);
+    for (VwsControl *k = c->children; k; k = k->child_next) free_control_tree(k);
+    free(c);
+}
+
 void vws_form_free(VwsForm *f) {
     if (!f) return;
     VwsControl *c = f->controls;
-    while (c) { VwsControl *n = c->next; free(c->items); free(c->columns); free(c->rows); free(c->tabs); free(c); c = n; }
+    while (c) { VwsControl *n = c->next; free_control_tree(c); c = n; }
     free_handlers(f);
     free(f);
 }
 
 /* --------------------------------------------------------------- controls */
+
+/* Create a control not yet in any list (for nested children); vws_form_add
+ * adds to the top-level list, the loader uses this directly for children. */
+VwsControl *vws_control_new(const char *id, const char *cls,
+                           int left, int top, int w, int h) {
+    VwsControl *c = (VwsControl *)calloc(1, sizeof *c);
+    if (!c) return NULL;
+    snprintf(c->id,   sizeof c->id,   "%s", id);
+    snprintf(c->cls,  sizeof c->cls,  "%s", cls);
+    c->left = left; c->top = top;
+    c->w = w > 0 ? w : 80;
+    c->h = h > 0 ? h : 24;
+    c->maximum = 100;
+    c->selected = -1;
+    return c;
+}
+
+/* Attach an existing control as a child of parent (e.g. a tabcontrol page). */
+void vws_control_add_child(VwsControl *parent, VwsControl *child) {
+    if (!parent || !child) return;
+    child->child_next = NULL;
+    if (!parent->children) parent->children = child;
+    else { VwsControl *p = parent->children; while (p->child_next) p = p->child_next; p->child_next = child; }
+}
 
 VwsControl *vws_form_add(VwsForm *f, const char *id, const char *cls,
                          int left, int top, int w, int h) {

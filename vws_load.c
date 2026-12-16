@@ -145,40 +145,49 @@ static void read_props(WetWidget *c, VwsControl *vc) {
 
 /* Walk the applet's root into the form.  A .vws form's content is a
  * wet.canvas, so its children carry absolute left/top -- VB's model. */
+/* Read one WET widget into a VwsControl, attaching it to `parent` (or the
+ * form's top-level list when parent is NULL) and recursing into the widget's
+ * children -- a tabcontrol's children ARE its pages (WET model), so they come
+ * back as nested controls and re-emit as a `children` block. */
+static void read_widget(VwsForm *f, VwsControl *parent, WetWidget *w) {
+    if (!w) return;
+    const char *id = wet_widget_id(w);
+    if (!id || !id[0]) return;      /* unnamed controls are not designable */
+    WetRect r = wet_widget_rect(w);
+    int cw = r.w, ch = r.h;
+    wet_canvas_size(w, &cw, &ch);
+    VwsControl *vc;
+    if (parent) {
+        vc = vws_control_new(id, wet_widget_class_name(w),
+                             wet_canvas_left(w), wet_canvas_top(w), cw, ch);
+        if (!vc) return;
+        vws_control_add_child(parent, vc);
+    } else {
+        vc = vws_form_add(f, id, wet_widget_class_name(w),
+                          wet_canvas_left(w), wet_canvas_top(w), cw, ch);
+        if (!vc) return;
+    }
+    read_text(w, vc->text, sizeof vc->text);
+    read_props(w, vc);
+    vc->handler[0] = '\0';
+    int n = (int)wet_widget_nchildren(w);
+    for (int i = 0; i < n; i++) {
+        WetWidget *wc = wet_widget_child(w, i);
+        if (wc) read_widget(f, vc, wc);
+    }
+}
+
 static void walk(WetApp *app, VwsForm *f) {
     WetWidget *root = wet_app_root_get(app);
     if (!root) return;
-
     f->width  = wet_app_width(app);
     f->height = wet_app_height(app);
-
-    /* A canvas root's children are the controls.  A bare control root is a
-     * one-control form.  Anything else is still walkable: the controls are the
-     * root's descendants at depth 1. */
     WetWidget *parent = (wet_widget_nchildren(root) > 0) ? root : NULL;
     int n = parent ? wet_widget_nchildren(parent) : 1;
-
     for (int i = 0; i < n; i++) {
         WetWidget *c = parent ? wet_widget_child(parent, i) : root;
         if (!c) continue;
-
-        const char *id = wet_widget_id(c);
-        if (!id || !id[0]) continue;      /* unnamed controls are not designable */
-
-        WetRect r = wet_widget_rect(c);
-        /* Prefer the explicit designer size; the rect after layout carries
-         * it, and wet_canvas_size falls back to the measured size. */
-        int cw = r.w, ch = r.h;
-        wet_canvas_size(c, &cw, &ch);
-        VwsControl *vc = vws_form_add(f, id, wet_widget_class_name(c),
-                                      wet_canvas_left(c), wet_canvas_top(c),
-                                      cw, ch);
-        if (!vc) continue;
-        read_text(c, vc->text, sizeof vc->text);
-        read_props(c, vc);
-        /* The handler NAME is a design-time field; the tree holds the function
-         * value, so a loaded form leaves it empty and the designer sets it. */
-        vc->handler[0] = '\0';
+        read_widget(f, NULL, c);
     }
 }
 
